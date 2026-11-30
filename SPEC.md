@@ -439,7 +439,7 @@ Kept out so Markanban stays a kanban view over files. Each would add state outsi
 
 ## Browser build (tried and rejected, 2026-11)
 
-We spiked a version that runs without `npx`: a hosted page, an installable PWA and a single `markanban.html`, for Chrome and Edge, reading the board folder through the File System Access API. We also considered an Electron wrapper for the same goal. We dropped both. This note is here so nobody tries again without new reasons. The spike's code is in `git stash` as "browser-build spike (rejected, see SPEC.md)".
+We spiked a version that runs without `npx`: a hosted page, an installable PWA and a single `markanban.html`, for Chrome and Edge, reading the board folder through the File System Access API. We also considered an Electron wrapper for the same goal. We dropped both. This note is here so nobody tries again without new reasons. The spike's code was not kept.
 
 What the spike had:
 
