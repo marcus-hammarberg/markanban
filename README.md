@@ -1,8 +1,8 @@
 # Markanban
 
-A kanban board for a folder of markdown files. Point it at a folder and you're done: every `.md` file is a card, and the board is built from what's in them. No database, no account, no setup.
+Kanban over a folder of markdown. Point it at a folder and you're done: every `.md` file is a card, and the board is built from what's in them. No database, no account, no setup.
 
-Your cards stay plain markdown files. Edit them in the board, in your editor, or both at the same time; the board updates live.
+The folder is the database: cards, lanes, attachments, settings and history are all plain files in it, so copying the folder copies the whole board. Your cards stay plain markdown files. Edit them in the board, in your editor, or both at the same time; the board updates live.
 
 ## Quick start
 
@@ -203,7 +203,6 @@ Markanban only accepts connections from your own computer; it isn't reachable fr
 
 ## Limitations
 
-- A hosted version isn't there yet.
 - Replay shows every card in the lane it's in now; moves between lanes aren't replayed.
 - Card text and comments are shown as plain text; markdown isn't rendered yet.
 - Changes made outside the board (in an editor or by sync) aren't recorded in the history, so Replay can't show them: such a card jumps to where it is now at the end.

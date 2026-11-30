@@ -169,7 +169,6 @@ const STORIES: Story[] = [
     body: 'Card text and comments are plain text for now. Without adding a dependency.',
     steps: [[19, 'marcus', to('todo')]],
   },
-  { heading: 'Hosted version', lane: SHARING, day: 11, who: 'marcus', status: 'backlog', fields: { type: 'epic', tags: 'sharing' }, body: 'Swap the storage module for Drive or a server. Nothing else should change.' },
   {
     heading: 'A demo board that tells this story', lane: null, day: 20.7, who: 'marcus', status: 'todo',
     fields: { type: 'docs', assignee: 'claude', tags: 'replay' },

@@ -1,4 +1,4 @@
-// The only module that touches the filesystem. Swap this for Drive/hosted storage later.
+// The only module that touches the filesystem.
 import fs, { type Dirent } from 'node:fs';
 import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';

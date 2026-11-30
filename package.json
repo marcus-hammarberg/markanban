@@ -1,7 +1,7 @@
 {
   "name": "markanban",
   "version": "0.1.0",
-  "description": "A kanban board driven by a folder of markdown files",
+  "description": "Kanban over a folder of markdown",
   "type": "module",
   "bin": {
     "markanban": "dist/cli.js"

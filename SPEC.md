@@ -1,6 +1,6 @@
 # Markanban — v1 Spec
 
-A kanban board driven by a folder of markdown files. Point it at a folder and you're done.
+Kanban over a folder of markdown. Point it at a folder and you're done.
 
 ```sh
 npx markanban [folder]     # folder defaults to .
@@ -8,10 +8,11 @@ npx markanban [folder]     # folder defaults to .
 
 ## Principles
 
+- **The folder is the database.** Everything Markanban knows is in the board folder as plain files a person can read and edit: cards, lanes, attachments, config, history. Markanban runs locally and adds a kanban view and light editing on top. Nothing else: no hosted version, no accounts, no state of its own. The one exception is personal view preferences (theme, collapsed lanes), kept in the browser.
 - **Zero setup.** Any folder of `.md` files is a valid board. Nothing is required.
 - **Files are the truth.** The tool never holds state the files don't. Hand-editing a card is always allowed.
 - **Lightweight.** One runtime dependency (`yaml`). Everything else is Node 22+ built-ins.
-- **Built for later.** UI talks to an HTTP API only; all file access goes through one storage module, so a hosted / Google Drive version swaps storage, not the app.
+- **One storage module.** UI talks to an HTTP API only; all file access goes through `storage.ts`, so the file rules are in one tested place.
 - **Dumb client.** All rules and decisions (column order, type colors, validation) live on the server in tested code; `/api/board` returns the results and the browser only displays them.
 - **Config problems never break the board.** Skip only the broken part, fall back to the default, and show a clear warning in the UI that names the valid values. Unparseable `.markanban.yml` is a warning too, never silently ignored.
 
@@ -351,7 +352,7 @@ Every file in a sibling folder named after the card file is an attachment: `fix-
 **Live updates and storage**
 
 - The 3-second poll also checks each card folder and each lane folder (names, sizes, mtimes; no contents).
-- `storage.ts` gets `listAttachments`, `readAttachment` and `writeAttachment`, so a Drive/hosted backend still replaces one module.
+- `storage.ts` gets `listAttachments`, `readAttachment` and `writeAttachment`, so all file access stays in one module.
 
 **Edge cases (accepted)**
 
@@ -377,22 +378,64 @@ Sharing a board = putting the folder in a sync client's folder (Google Drive for
 - Other people's changes arrive via the 3-second poll above.
 - Two people editing the same card within the sync delay is resolved by the sync client, not Markanban: some create a conflict copy (shown with ⚠️), Google Drive keeps the newest file and the other version is in Drive's version history. Accepted and documented; no locks.
 
+## Launcher (Proposed)
+
+A plan, not a task: build it when the user asks.
+
+**Goal.** People who never open a terminal can use a board. Someone comfortable with the terminal sets it up once, and everyone else double-clicks a file in the shared board folder. The folder stays the database: the launcher is a visible file in it that anyone can delete, and Markanban remembers nothing outside the folder (no recent boards, no registry).
+
+**Command.** `markanban [folder] --add-launcher` writes the launchers into the board folder and exits; it doesn't start the board. It is a flag rather than a subcommand because the folder is already the CLI's only plain argument.
+
+- It always writes both, because a shared folder is used from both macOS and Windows:
+  - `Open board.command` (macOS, executable): `cd "$(dirname "$0")" && npx github:marcus-hammarberg/markanban .`
+  - `Open board.cmd` (Windows, CRLF): the same with `cd /d "%~dp0"`.
+- No Linux launcher; Linux users are comfortable in a terminal.
+- It never overwrites. An existing launcher is left alone and named in the output. It prints the files it wrote.
+- The launchers aren't `.md`, so they never show as cards.
+
+**Running.** A double-click opens a terminal window that shows Markanban's output. Closing the window stops the board, and errors show there. Nobody types anything. Accepted for the first version.
+
+**Needed with it**
+
+- `storage.ts` writes the `.command` file with the executable flag. `storage.write` resets the file mode, so this needs its own small operation; file access stays in one module.
+- Automatic port: when the port is taken and `--port` wasn't given, use the next free one instead of failing. Two boards opened by double-click would otherwise both ask for 4242.
+- Tests: both files and their contents, CRLF in the `.cmd`, the executable flag (skipped on Windows), never overwriting.
+- README: a short "Without a terminal" section. Teammates install Node once (a normal graphical installer), then double-click `Open board`.
+
+**Check before building.** Put an executable `.command` file in a Google Drive and a Dropbox folder, open the folder on another Mac and double-click it. If sync strips the executable flag or macOS blocks the synced script, change the plan (for example, teammates right-click → Open once, or the launcher is run through `sh`) before writing code.
+
+**Later, only if the terminal window confuses people**
+
+- Stop the server a short while after the last browser tab closes.
+- Show startup errors (folder can't be read, and so on) on the board instead of only in the window.
+- A single double-clickable program (Node's single executable applications) so teammates don't need Node. Only with code signing, because macOS and Windows block or warn about unsigned programs.
+
+**Accepted**
+
+- Each launch runs `npx github:…`, so it needs the network and picks up updates.
+- Teammates need Node 22.18 or newer installed.
+
 ## Known edge cases
 
 - **User headings named like our sections.** Sections are found by the last `## Changelog` and the last `## Comments` before it, and headings inside comments are demoted to `####`, so comments can't break sections. But if a card body uses `## Comments` or `## Changelog` as its own heading and the card has no such section yet, Markanban reads that text as its section. Impact: a misread card, never data loss (the body is never rewritten by section logic). `---` dividers would not help (ambiguous with thematic breaks, setext headings and front-matter). If this shows up in practice: write an invisible marker such as `<!-- markanban:comments -->` above our headings and upgrade existing files on write.
 
 ## Deferred (not v1)
 
-- Swimlanes: different statuses per lane; a "Lane" field in the card dialog that can create a lane; a "+ lane" drop zone; "+" per lane cell; reordering lanes in the UI; replaying lane moves
-- Hosted version
-- Logging external edits
-- LAN access flag
-- Delete cards
-- Board-level default theme in `.markanban.yml`
-- `.markanban.yml` in the run folder pointing at a board folder
-- Editing unknown fields in the UI
-- WIP limits: setting a limit in the UI; per-lane limits
 - Blocker marker on a card (e.g. a `blocked` field holding the reason), shown prominently on the board
+- WIP limits per lane
+- Board-level default theme in `.markanban.yml`
+- Replaying lane moves
+
+## Out of scope
+
+Kept out so Markanban stays a kanban view over files. Each would add state outside the folder, turn it into a server for others, or make the UI the place where the board is managed instead of the files.
+
+- A hosted version, accounts, or access from other computers (a LAN flag)
+- Logging edits made outside the board (needs remembered copies of earlier file contents)
+- Deleting cards, creating or reordering lanes, or setting WIP limits in the UI: do it in the folder or `.markanban.yml`
+- Different statuses per lane
+- Editing unknown front-matter fields in the UI
+- A `.markanban.yml` in the run folder pointing at a board somewhere else
 
 ## Browser build (tried and rejected, 2026-11)
 

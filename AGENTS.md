@@ -1,13 +1,14 @@
 # Agent instructions — Markanban
 
-Markanban is a kanban board driven by a folder of markdown files. `SPEC.md` is the source of truth for behaviour: read the relevant section before changing a feature, and update it in the same change. `README.md` is the user guide; keep it in step with user-visible changes.
+Markanban is kanban over a folder of markdown. `SPEC.md` is the source of truth for behaviour: read the relevant section before changing a feature, and update it in the same change. `README.md` is the user guide; keep it in step with user-visible changes.
 
 ## Principles
 
+- **The folder is the database.** Everything Markanban knows is in the board folder as plain files: cards, lanes, attachments, config, history. It runs locally and adds a kanban view and light editing; no hosted version, no accounts, no state of its own. Only personal view preferences (theme, collapsed lanes) live in the browser. Test every idea with: does Markanban have to remember anything outside the folder? If yes, it doesn't belong (see "Out of scope" and the rejected browser build in SPEC.md).
 - **Files are the truth.** The user may hand-edit any card at any time. Every write re-reads the file and makes a targeted change (one field, one appended line). Preserve front-matter comments, key order, unknown fields and line endings (CRLF stays CRLF). Never rewrite the user's body text except for an explicit body edit.
 - **Dumb client.** Rules and decisions (column order, type colors, validation) live on the server in tested code, and `/api/board` returns the results. The browser in `public/` only displays and sends user actions. The one exception is the filter row, which is client-side by design (see SPEC.md).
 - **Config problems never break the board.** Skip the broken part, fall back to the default, return a warning naming the valid values (see `parseConfig` in `src/board.ts`).
-- **One storage seam.** Only `src/storage.ts` touches the filesystem; a Drive/hosted backend replaces that module alone.
+- **One storage seam.** Only `src/storage.ts` touches the filesystem, so the file rules live in one tested place.
 - **Lightweight.** Runtime dependency is `yaml`, nothing else. Reach for Node built-ins and native browser features (drag & drop, `<dialog>`, CSS) first; the frontend stays plain HTML/CSS/JS, no framework or bundler.
 - **Theme tokens only.** Components use CSS custom properties, never raw colors. A theme file under `public/themes/` redefines the tokens (including every `--type-<color>`) and may override any rule.
 - **Secure by default.** Keep the 127.0.0.1 bind, the Host-header check (DNS rebinding), the `application/json` requirement on writes and the `X-Markanban` header on uploads (CSRF), `nosniff` + `CSP: sandbox` on served attachments, and path validation in `storage.ts`.
