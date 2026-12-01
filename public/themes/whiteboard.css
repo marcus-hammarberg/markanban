@@ -284,3 +284,21 @@
 :root[data-theme="whiteboard"] .lane-toggle .chevron { color: inherit; opacity: 0.55; }
 :root[data-theme="whiteboard"] .cell .folded { color: var(--ink-black); font-family: var(--font-hand); font-size: 16px; opacity: 0.6; }
 :root[data-theme="whiteboard"] .lane-head .count { color: inherit; opacity: 0.55; font-size: 15px; }
+
+/* Buttons on the board (header, filters, replay bar, Stats) are drawn on the whiteboard too:
+   marker lettering in a wobbly hand-drawn outline, no fill. The card dialog keeps normal buttons. */
+:root[data-theme="whiteboard"] :is(.topbar, .filters, .replay-bar, .stats-bar) button {
+  padding: 2px 14px;
+  font-family: var(--font-marker);
+  font-size: 16px;
+  color: var(--ink-black);
+  background: transparent;
+  border: 2px solid currentColor;
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+}
+:root[data-theme="whiteboard"] :is(.topbar, .filters, .replay-bar, .stats-bar) button:is(:hover, :focus-visible) {
+  color: var(--ink-blue);
+  background: color-mix(in srgb, var(--ink-blue) 6%, transparent);
+  transform: rotate(-1deg);
+}
+:root[data-theme="whiteboard"] .replay-bar button.primary { color: var(--ink-blue); }
