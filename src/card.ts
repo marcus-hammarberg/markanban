@@ -15,6 +15,7 @@ export interface Card {
   assignee: string | null;
   tags: string[];
   created: string;
+  birthtime?: true; // `created` is only the file's birthtime (no `created` field): a guess
   archived: string | null;
   rank: number | null; // position in its column: lower is higher up (more important)
   rankError?: string;
@@ -131,6 +132,7 @@ export function parseCard(raw: string, meta: FileMeta): Card {
     assignee: str(data.assignee),
     tags: toTags(data.tags),
     created: str(data.created) ?? meta.created,
+    ...(str(data.created) ? {} : { birthtime: true as const }),
     archived: str(data.archived),
     ...parseRank(data.rank),
     mtime: meta.mtime,

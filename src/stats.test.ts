@@ -144,3 +144,20 @@ test('stats: throughput per day or per month; unknown resolutions fall back to w
   assert.equal(r.per, 'week');
   assert.match(r.warnings[0], /fortnight.*day, week, month/);
 });
+
+test('stats: Card created as start uses card: created, else the created field, never the birthtime', () => {
+  const finish = move('2026-11-10T08:00:00Z', 'doing', 'done');
+  const r = run([
+    card('logged.md', 'done', [created('2026-11-02T08:00:00Z'), move('2026-11-06T08:00:00Z', 'todo', 'doing'), finish]),
+    card('field.md', 'done', [move('2026-11-06T08:00:00Z', 'todo', 'doing'), finish], { created: '2026-11-05T08:00:00Z' }),
+    card('guess.md', 'done', [move('2026-11-06T08:00:00Z', 'todo', 'doing'), finish], { created: '2026-11-01T08:00:00Z', birthtime: true }),
+    // A hand-edited created after the first logged move: the earliest counts.
+    card('late.md', 'done', [move('2026-11-04T08:00:00Z', 'todo', 'doing'), finish], { created: '2026-11-09T08:00:00Z' }),
+  ], { fromCreated: true, end: 'done' });
+  assert.equal(r.fromCreated, true);
+  assert.deepEqual(r.leadTime.points.map((p) => [p.name, p.days]), [['logged.md', 8], ['field.md', 5], ['late.md', 6]]);
+  assert.deepEqual([r.excluded, r.noCreated], [0, 1], 'no creation time: out of lead time only');
+  assert.equal(r.throughput.reduce((sum, p) => sum + p.count, 0), 4, 'throughput depends on the end column only');
+  assert.deepEqual(r.wip.ticked, ['todo', 'doing', 'review'], 'every column before the end column');
+  assert.deepEqual(r.warnings, []);
+});

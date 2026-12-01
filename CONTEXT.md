@@ -14,6 +14,10 @@ _Avoid_: Start state, from status
 The column, chosen by the viewer, at which work on a card counts as finished.
 _Avoid_: Done state, stop status, to status
 
+**Card created**:
+The moment a card came into being, taken from its own file. Offered as a **Start column** so **Lead time** can include waiting before work began; never a column a card sits in.
+_Avoid_: Created status, birthtime
+
 **Started**:
 A card that has entered the **Start column** or any column after it, by board column order.
 

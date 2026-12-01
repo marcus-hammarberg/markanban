@@ -381,4 +381,7 @@ test('API: stats are computed by the server from the changelogs', async (t) => {
   assert.equal((await json('GET', '/api/stats?type=')).leadTime.points.length, 0, 'type= means cards without a type');
   assert.equal((await json('GET', '/api/stats?type=bug')).leadTime.points.length, 1);
   assert.match((await json('GET', '/api/stats?start=nope')).warnings[0], /nope/);
+  const created = await json('GET', '/api/stats?created=1');
+  assert.equal(created.fromCreated, true);
+  assert.deepEqual(created.leadTime.points.map((p: { name: string }) => p.name), ['bug.md'], 'created on the board: card: created counts');
 });

@@ -801,6 +801,7 @@ $('#replay-exit').addEventListener('animationend', (e) => e.currentTarget.classL
 // The date range starts as the server's default (last 12 weeks) each time Stats opens.
 
 const statsEls = { start: $('#stats-from-col'), end: $('#stats-to-col'), type: $('#stats-type'), from: $('#stats-from'), to: $('#stats-to'), per: $('#stats-per') };
+const CREATED = '\u0000created'; // start option "Card created"; sent as created=1, never as a column label
 const SEGMENT_COLORS = ['blue', 'orange', 'green', 'purple', 'teal', 'pink', 'yellow', 'red', 'grey']; // --type-<color> tokens
 let statsOpen = false;
 let statsData = null;
@@ -810,7 +811,8 @@ const saveStatsPrefs = () => store.set('markanban-stats', JSON.stringify(statsPr
 
 async function loadStats() {
   const q = new URLSearchParams();
-  if (statsPrefs.start) q.set('start', statsPrefs.start);
+  if (statsPrefs.start === CREATED) q.set('created', '1');
+  else if (statsPrefs.start) q.set('start', statsPrefs.start);
   if (statsPrefs.end) q.set('end', statsPrefs.end);
   if (statsPrefs.type) q.set('type', statsPrefs.type === NONE ? '' : statsPrefs.type); // type= : cards without a type
   if (statsEls.from.value) q.set('from', statsEls.from.value);
@@ -819,7 +821,7 @@ async function loadStats() {
   try {
     statsData = await api('GET', `/api/stats?${q}`);
     // Keep what the server used, so a remembered column that's gone warns once, not on every visit.
-    Object.assign(statsPrefs, { start: statsData.start, end: statsData.end, per: statsData.per });
+    Object.assign(statsPrefs, { start: statsData.fromCreated ? CREATED : statsData.start, end: statsData.end, per: statsData.per });
     saveStatsPrefs();
     if (statsOpen) renderStats();
   } catch (e) {
@@ -827,15 +829,18 @@ async function loadStats() {
   }
 }
 
+const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
 const emptyNote = (text) => h('p', { class: 'empty' }, text);
 
 function renderStats() {
   const r = statsData;
   const labels = r.columns.map((c) => c.label);
-  for (const key of ['start', 'end']) {
-    statsEls[key].replaceChildren(...labels.map((l) => h('option', { value: l }, l)));
-    statsEls[key].value = r[key] ?? '';
-  }
+  const options = () => labels.map((l) => h('option', { value: l }, l));
+  // Card created is a start option only: no card ever stays in it, and nothing finishes by existing.
+  statsEls.start.replaceChildren(h('option', { value: CREATED, class: 'pseudo' }, 'Card created'), h('hr'), ...options());
+  statsEls.end.replaceChildren(...options());
+  statsEls.start.value = r.fromCreated ? CREATED : r.start ?? '';
+  statsEls.end.value = r.end ?? '';
   statsEls.type.value = statsPrefs.type ?? '';
   fillSelect(statsEls.type, 'types', board.cards.flatMap((c) => c.type ?? []), board.cards.some((c) => !c.type));
   for (const radio of statsEls.per.querySelectorAll('input')) radio.checked = radio.value === r.per;
@@ -844,20 +849,24 @@ function renderStats() {
   const warnings = [...(board.warnings ?? []), ...r.warnings];
   $('#warnings').replaceChildren(...warnings.map((w) => h('div', {}, `⚠️ ${w}`)));
   $('#warnings').hidden = !warnings.length;
-  $('#stats-excluded').hidden = !(r.excluded > 0);
-  $('#stats-excluded').textContent = `${r.excluded} finished card(s) have no logged move into the end column, so lead time and throughput leave them out.`;
+  const notes = [
+    r.excluded > 0 && `${r.excluded} finished card(s) have no logged move into the end column, so lead time and throughput leave them out.`,
+    r.noCreated > 0 && `${r.noCreated} finished card(s) have no creation time (no card: created line or created field), so lead time leaves them out; throughput still counts them.`,
+  ].filter(Boolean);
+  $('#stats-excluded').hidden = !notes.length;
+  $('#stats-excluded').textContent = notes.join(' ');
 
   const { points, p50, p85 } = r.leadTime;
   const range = `between ${r.from} and ${r.to}`;
   $('#lead-note').textContent = !points.length ? '' : `${points.length} card(s) · ${p50 === null
-    ? 'percentile lines need 5 finished cards' : `85% finished within ${p85} days, half within ${p50} days`}`;
+    ? 'percentile lines need 5 finished cards' : `85% finished within ${days(p85)}, half within ${days(p50)}`}`;
   $('#lead-chart').replaceChildren(points.length ? scatter({
-    label: `Lead time in days from ${r.start} to ${r.end}`, points, from: r.from, to: r.to,
+    label: `Lead time in days from ${r.fromCreated ? 'card created' : r.start} to ${r.end}`, points, from: r.from, to: r.to,
     lines: p50 === null ? [] : [{ label: 'p50', value: p50 }, { label: 'p85', value: p85 }],
     onPick: (p) => { const card = board.cards.find((c) => c.name === p.name); if (card) openCard(card); },
   }) : emptyNote(`No cards finished ${range}.`));
 
-  $('#throughput-chart').replaceChildren(points.length ? bars({
+  $('#throughput-chart').replaceChildren(r.throughput.some((p) => p.count > 0) ? bars({
     label: `Cards finished per ${r.per}`,
     labels: r.throughput.map((p) => p.period),
     series: [{ label: '', color: 'blue', values: r.throughput.map((p) => p.count) }],

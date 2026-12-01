@@ -397,6 +397,12 @@ Sharing a board = putting the folder in a sync client's folder (Google Drive for
 - Only logged moves count: status changes in the changelog, and the column a card was made in when it has a `card: created` line. A card with no logged move across a boundary (e.g. hand-made straight into `done`, or moved there outside the UI) is left out of lead time and throughput, and the dashboard shows how many were left out. It still counts in today's WIP by its current column.
 - An end column that isn't after the start column returns a warning and empty charts; never swapped.
 
+**Card created.** The start select also offers *Card created* (first, italic, set apart from the real columns), so lead time can run from the moment a card existed: the customer's view, waiting included. It is a start option only: never an end column or a WIP checkbox (no card stays in it).
+
+- Its time is the `card: created` changelog line, else the `created` field. Never the file birthtime (sync clients and copies reset it): a finished card with neither has no creation time, so it is left out of lead time (still in throughput, which depends on the end column only), and the dashboard says how many. If a logged move comes earlier (a hand-edited `created`), the earliest counts, so lead time is never negative.
+- Nothing is written to card files; the event exists only in the Stats dataset. A hand-made card gets its `created` field on its first edit on the board.
+- The browser sends it as `created=1` instead of a `start` label, so a real column named "Card created" still works. WIP ticks every column before the end column by default.
+
 **Charts.** Hand-written inline SVG in `public/`, no chart library (keeps `yaml` the only runtime dependency); colors from theme tokens. The server returns the points and percentiles. If hand-drawn charts prove painful, the fallback is one plain-JS library served from `node_modules` (uPlot or Chart.js), not a React one.
 
 - Lead time: scatter, x = finish date, y = days, horizontal p50 and p85 lines. Percentiles snap to a real value: `sorted[floor(N × p)]`. Hover shows the card heading, click opens the card.
@@ -414,7 +420,7 @@ Sharing a board = putting the folder in a sync client's folder (Google Drive for
 
 A plan, not a task: build it when the user asks.
 
-**Goal.** Create cards from a CSV or JSON export of another tool (Statsinator-style: one row per status transition with issue key, type, status, event date and created date), so an existing team's history shows up on the board, in Replay and in Stats. The imported history becomes ordinary card files with a `## Changelog`; nothing is kept outside the folder.
+**Goal.** Create cards from a CSV or JSON export of another tool (Statsinator-style: one row per status transition with issue key, type, status, event date and created date), so an existing team's history shows up on the board, in Replay and in Stats. The imported history becomes ordinary card files with a `## Changelog`; nothing is kept outside the folder. Each card gets `created:` from the source's creation date (`issue_created`), so *Card created* works in Stats.
 
 To be designed after Stats.
 

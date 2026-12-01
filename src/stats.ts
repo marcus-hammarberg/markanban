@@ -4,10 +4,11 @@
 // Days and weeks follow the server's local time zone; changelog timestamps stay UTC.
 import { cardTimeline, replay, type ReplayCard, type Step } from './board.ts';
 
-export interface StatsCard extends ReplayCard { heading: string; type: string | null }
+export interface StatsCard extends ReplayCard { heading: string; type: string | null; birthtime?: boolean }
 
 /** The viewer's choices, as sent by the browser. Missing or invalid ones fall back to defaults. */
 interface Query {
+  fromCreated?: boolean; // start at Card created instead of a column
   start?: string; // column label
   end?: string;
   type?: string | null; // undefined = all types, null = cards without a type
@@ -68,7 +69,8 @@ export function stats(cards: StatsCard[], current: (string | null)[], config: { 
     warnings.push(`${which} column "${wanted}" doesn't exist, using ${fallback}. Columns: ${labels.join(', ')}`);
     return fallback;
   };
-  const start = pick('start', q.start, statusLabels[statusLabels.length > 2 ? 1 : 0] ?? labels[0]);
+  const fromCreated = q.fromCreated === true;
+  const start = fromCreated ? undefined : pick('start', q.start, statusLabels[statusLabels.length > 2 ? 1 : 0] ?? labels[0]);
   const end = pick('end', q.end, statusLabels.at(-1) ?? labels.at(-1));
 
   // Date range: local days, default the last 12 weeks, clipped to the first event.
@@ -92,16 +94,16 @@ export function stats(cards: StatsCard[], current: (string | null)[], config: { 
     else warnings.push(`throughput per "${q.per}" isn't one of ${PERIODS.join(', ')}, using week`);
   }
 
-  const s = start === undefined ? -1 : labels.indexOf(start);
+  const s = fromCreated ? 0 : start === undefined ? -1 : labels.indexOf(start);
   const e = end === undefined ? -1 : labels.indexOf(end);
   const result = {
-    columns, start, end, from, to, per, warnings, excluded: 0,
+    columns, start, end, fromCreated, from, to, per, warnings, excluded: 0, noCreated: 0,
     leadTime: { points: [] as { name: string; heading: string; finished: number; days: number }[], p50: null as number | null, p85: null as number | null },
     throughput: [] as { period: string; count: number; partial: boolean }[], // period = its first day
     wip: { days: [] as string[], columns: [] as { label: string; counts: number[] }[], ticked: [] as string[] },
   };
-  if (s < 0 || e <= s) {
-    if (s >= 0) warnings.push(`The end column must come after the start column (${labels.join(', ')})`);
+  if (s < 0 || e < 0 || (!fromCreated && e <= s)) {
+    if (s >= 0 && e >= 0) warnings.push(`The end column must come after the start column (${labels.join(', ')})`);
     return result;
   }
 
@@ -111,21 +113,28 @@ export function stats(cards: StatsCard[], current: (string | null)[], config: { 
   const rangeEnd = dayStart(to, 1);
 
   // Lead time and throughput: only moves the changelog vouches for.
-  const finished: { card: StatsCard; at: number; days: number }[] = [];
+  // days is null when the start is unknown (Card created without a creation time): such a card still
+  // counts in throughput, which depends on the end column only.
+  const finished: { card: StatsCard; at: number; days: number | null }[] = [];
   for (const card of chosen) {
     const { steps, logged } = timelines.get(card.name)!;
     const r = (step: Step) => rank.get(step.status)!;
     if (r(steps.at(-1)!) < e) continue; // not finished now (never, or reopened)
-    const started = steps.find((st, i) => logged[i] && r(st) >= s);
+    // Card created: the card: created line or the created field (then steps[0] is the earliest of it
+    // and the first logged move), never the birthtime.
+    const created = logged[0] || !card.birthtime ? steps[0] : undefined;
+    const started = fromCreated ? created : steps.find((st, i) => logged[i] && r(st) >= s);
     const finishes = steps.filter((st, i) => logged[i] && r(st) >= e && (i === 0 || r(steps[i - 1]) < e));
     const last = finishes.at(-1);
-    if (!started || !last) { result.excluded++; continue; }
-    finished.push({ card, at: last.at, days: Math.round(((last.at - started.at) / DAY) * 10) / 10 });
+    if (!last) { result.excluded++; continue; }
+    if (!started) result.noCreated++; // only possible from Card created: a logged finish always has a start
+    finished.push({ card, at: last.at, days: started ? Math.round(((last.at - started.at) / DAY) * 10) / 10 : null });
   }
   const inRange = finished.filter((f) => f.at >= rangeStart && f.at < rangeEnd).sort((a, b) => a.at - b.at);
-  result.leadTime.points = inRange.map((f) => ({ name: f.card.name, heading: f.card.heading, finished: f.at, days: f.days }));
-  if (inRange.length >= MIN_FOR_PERCENTILES) {
-    const sorted = inRange.map((f) => f.days).sort((a, b) => a - b);
+  const measured = inRange.flatMap((f) => (f.days === null ? [] : [{ ...f, days: f.days }]));
+  result.leadTime.points = measured.map((f) => ({ name: f.card.name, heading: f.card.heading, finished: f.at, days: f.days }));
+  if (measured.length >= MIN_FOR_PERCENTILES) {
+    const sorted = measured.map((f) => f.days).sort((a, b) => a - b);
     result.leadTime.p50 = percentile(sorted, 0.5);
     result.leadTime.p85 = percentile(sorted, 0.85);
   }

@@ -277,7 +277,7 @@ export function createServer(storage: Storage, user: string) {
         const opt = (k: string) => q.get(k) ?? undefined;
         // type absent = all types; type= (empty) = cards without a type.
         const type = q.has('type') ? q.get('type') || null : undefined;
-        return send(stats(b.cards, b.columns.map((c) => c.key), b.config, Date.now(), { start: opt('start'), end: opt('end'), type, from: opt('from'), to: opt('to'), per: opt('per') }));
+        return send(stats(b.cards, b.columns.map((c) => c.key), b.config, Date.now(), { fromCreated: q.get('created') === '1', start: opt('start'), end: opt('end'), type, from: opt('from'), to: opt('to'), per: opt('per') }));
       }
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
