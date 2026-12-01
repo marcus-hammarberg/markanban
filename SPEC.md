@@ -378,6 +378,46 @@ Sharing a board = putting the folder in a sync client's folder (Google Drive for
 - Other people's changes arrive via the 3-second poll above.
 - Two people editing the same card within the sync delay is resolved by the sync client, not Markanban: some create a conflict copy (shown with ⚠️), Google Drive keeps the newest file and the other version is in Drive's version history. Accepted and documented; no locks.
 
+## Stats
+
+**Goal.** A lightweight dashboard with three flow charts for the board: lead time, throughput and work in progress (WIP). Computed on the server from the changelogs Markanban already reads (like Replay), shown read-only in the browser. Ideas borrowed from Statsinator, kept small.
+
+**Mode.** A "Stats" header button opens the dashboard in place of the board, closed like Replay; the URL gets `#stats`, so reload and back keep it. The filter row is hidden (Stats has its own controls). Folder changes re-fetch `/api/stats` with the same choices. The chosen start, end, type, WIP columns and throughput resolution are kept in `localStorage` (`markanban-stats`) as personal view preferences, never in the folder; the date range is not remembered, so it starts as the last 12 weeks each time. A remembered column that no longer exists falls back to the default with a warning once (the browser then remembers what the server used). Clicking a lead-time dot opens the card dialog on top. A tab bar (Board | Stats | Replay) can come later if the button feels wrong.
+
+**Dataset.** Opening Stats calls `/api/stats`. The server builds every card's timeline of status and archive changes from the changelogs it already reads (the same data as `replay()`, plus each card's type), computes the series and discards it. Nothing is cached or written.
+
+**Controls.** Three selects above the charts: start column, end column, and type (all types, each type, or "No type", options as in the board's filter row). They are view choices, not board facts, so nothing goes in `.markanban.yml`. The browser sends them (`GET /api/stats?start=doing&end=done&type=bug`; columns by their label as shown on the board, `type=` empty means cards without a type, no `type` means all); the server computes every series in tested code (`src/stats.ts`) and the browser only draws it (`public/charts.js`). Defaults: start = the second status column (the first on a board of two), end = the last. An unknown column or unreadable date falls back to the default with a warning naming the valid values.
+
+**Date range.** Two date inputs shared by all charts, default the last 12 weeks (clipped to the first event), sent as `&from=…&to=…`. Lead time shows cards that finished in the range, and its percentiles use only those; throughput and WIP show the periods and days in the range. Days, weeks and months follow the server's local time zone; the changelog stays UTC.
+
+**Started and finished.** Column order is the board's normal order.
+
+- A card has *started* the first time it enters the start column or any column after it, and has *finished* the first time it enters the end column or any column after it. Skipping the start column still counts as starting.
+- Rework: lead time runs from the first start to the last finish, and throughput counts the card once, when it last finished. A card moved back out of the finished range is unfinished again.
+- Only logged moves count: status changes in the changelog, and the column a card was made in when it has a `card: created` line. A card with no logged move across a boundary (e.g. hand-made straight into `done`, or moved there outside the UI) is left out of lead time and throughput, and the dashboard shows how many were left out. It still counts in today's WIP by its current column.
+- An end column that isn't after the start column returns a warning and empty charts; never swapped.
+
+**Charts.** Hand-written inline SVG in `public/`, no chart library (keeps `yaml` the only runtime dependency); colors from theme tokens. The server returns the points and percentiles. If hand-drawn charts prove painful, the fallback is one plain-JS library served from `node_modules` (uPlot or Chart.js), not a React one.
+
+- Lead time: scatter, x = finish date, y = days, horizontal p50 and p85 lines. Percentiles snap to a real value: `sorted[floor(N × p)]`. Hover shows the card heading, click opens the card.
+- Throughput: bars per day, ISO week (Monday start) or calendar month, chosen next to the chart (default week, sent as `&per=day|week|month`, remembered like the other choices). A week or month cut by the date range is marked partial; an unknown `per` falls back to week with a warning.
+- WIP: stacked bars per day, one segment per column, for the columns ticked in the WIP chart's own checkboxes (all columns in board order; starts ticked from the start column up to, not including, the end column). A card counts in the column it was in at the end of the day; archived cards drop out when archived. Segment colors cycle through the existing `--type-<color>` tokens in column order, so every theme already covers them.
+- Not included: windowed percentiles, CFD, flow efficiency, forecasting.
+
+**Lanes and small data.** Stats counts every lane together, column by column; there is no lane select. With no finished cards in the range, lead time and throughput say so instead of drawing empty axes. Below 5 finished cards the dots are drawn without p50/p85 lines. Each chart states how many cards were left out for having no logged moves.
+
+**Type.** A card's current `type` is used for its whole history (type changes are not replayed, as in Replay).
+
+**Tests.** The stats computation in `src/` gets `node:test` cases for every rule above: skipping, rework, no-history exclusion, end-of-day counting, partial weeks, local-time buckets, percentile snapping and the 5-card threshold.
+
+## Import (Proposed)
+
+A plan, not a task: build it when the user asks.
+
+**Goal.** Create cards from a CSV or JSON export of another tool (Statsinator-style: one row per status transition with issue key, type, status, event date and created date), so an existing team's history shows up on the board, in Replay and in Stats. The imported history becomes ordinary card files with a `## Changelog`; nothing is kept outside the folder.
+
+To be designed after Stats.
+
 ## Launcher (Proposed)
 
 A plan, not a task: build it when the user asks.
@@ -425,6 +465,7 @@ A plan, not a task: build it when the user asks.
 - WIP limits per lane
 - Board-level default theme in `.markanban.yml`
 - Replaying lane moves
+- Lane select in Stats
 
 ## Out of scope
 

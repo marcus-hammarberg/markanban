@@ -188,7 +188,7 @@ export function placeCard(column: Rankable[], before: string | null): { rank: nu
 
 // ---- Replay: how cards moved over time, rebuilt from their changelogs ----
 
-interface Step { at: number; status: string | null; archived: boolean } // state from `at` (ms) on
+export interface Step { at: number; status: string | null; archived: boolean } // state from `at` (ms) on
 export interface ReplayCard { name: string; status: string | null; archived: string | null; created: string; history: string[] }
 
 // The name never contains ": ", so a heading or file name that mentions "status: a → b" can't pass for a change.
@@ -201,34 +201,44 @@ const logValue = (v: string) => (v === '(none)' ? null : v);
  * birthtime when missing), in the `from` of its first status change. Only status and archive are
  * replayed. If the log doesn't end in the card's current state (edited outside the UI), it
  * jumps there at `end`.
+ *
+ * `logged` marks the steps the changelog vouches for: the first step only when it comes from
+ * `card: created`, and never the jump at `end`. Stats measures only logged moves.
  */
-function cardSteps(card: ReplayCard, end: number): Step[] {
+export function cardTimeline(card: ReplayCard, end: number): { steps: Step[]; logged: boolean[] } {
   let appear = Date.parse(card.created);
+  let createdLogged = false;
   const changes: { at: number; field: string; from: string | null; to: string | null }[] = [];
   for (const line of card.history) {
     const m = CHANGE.exec(line);
     const at = Date.parse((m ?? CREATED.exec(line))?.[1] ?? '');
     if (Number.isNaN(at)) continue;
     if (m) changes.push({ at, field: m[2], from: logValue(m[3]), to: logValue(m[4]) });
-    else appear = at;
+    else { appear = at; createdLogged = true; }
   }
   changes.sort((a, b) => a.at - b.at);
   const first = (field: string) => changes.find((c) => c.field === field);
   let state = { status: first('status') ? first('status')!.from : card.status, archived: first('archived')?.from != null };
   const start = Math.min(Number.isNaN(appear) ? end : appear, changes[0]?.at ?? end);
   const steps: Step[] = [{ at: start, ...state }];
+  // A logged change dated before `card: created` comes first, so the start is then a guess.
+  const logged = [createdLogged && start === appear];
   for (const c of changes) {
     state = c.field === 'status' ? { ...state, status: c.to } : { ...state, archived: c.to !== null };
     steps.push({ at: c.at, ...state });
+    logged.push(true);
   }
   const now = { status: card.status, archived: card.archived !== null };
-  if (state.status !== now.status || state.archived !== now.archived) steps.push({ at: end, ...now });
-  return steps;
+  if (state.status !== now.status || state.archived !== now.archived) {
+    steps.push({ at: end, ...now });
+    logged.push(false);
+  }
+  return { steps, logged };
 }
 
 /** Everything the browser needs to play the board back from the first event to `end`. */
 export function replay(cards: ReplayCard[], current: (string | null)[], config: { columns: string[]; noStatusColumn: string; wip: Record<string, number> }, end: number) {
-  const steps = Object.fromEntries(cards.map((c) => [c.name, cardSteps(c, end)]));
+  const steps = Object.fromEntries(cards.map((c) => [c.name, cardTimeline(c, end).steps]));
   const all = Object.values(steps).flat();
   const statuses = all.flatMap((s) => (s.status === null ? [] : [s.status]));
   const keys: (string | null)[] = orderColumns([...statuses, ...current.filter((k) => k !== null)], config.columns);

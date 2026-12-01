@@ -1,0 +1,146 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { stats, type StatsCard } from './stats.ts';
+
+// Day and week buckets follow the local time zone; pin one so the tests mean the same everywhere.
+process.env.TZ = 'Europe/Stockholm'; // UTC+1 in November
+
+const NOW = Date.parse('2026-12-01T12:00:00Z');
+const cfg = { columns: [], noStatusColumn: 'No status', wip: {} };
+const card = (name: string, status: string | null, history: string[], over: Partial<StatsCard> = {}): StatsCard =>
+  ({ name, heading: name, type: null, status, archived: null, created: '2026-11-01T00:00:00Z', history, ...over });
+const move = (at: string, from: string, to: string) => `${at} m status: ${from} → ${to}`;
+const created = (at: string) => `${at} m card: created`;
+const run = (cards: StatsCard[], q = {}) => stats(cards, ['todo', 'doing', 'review', 'done'], cfg, NOW, { from: '2026-11-01', to: '2026-12-01', ...q });
+const days = (r: ReturnType<typeof stats>) => r.leadTime.points.map((p) => [p.name, p.days]);
+
+test('stats: lead time runs from first start to last finish; skipping the start column still starts', () => {
+  const r = run([
+    card('plain.md', 'done', [move('2026-11-02T08:00:00Z', 'todo', 'doing'), move('2026-11-04T08:00:00Z', 'doing', 'done')]),
+    card('skip.md', 'done', [move('2026-11-02T08:00:00Z', 'todo', 'review'), move('2026-11-03T08:00:00Z', 'review', 'done')]),
+    card('rework.md', 'done', [
+      move('2026-11-02T08:00:00Z', 'todo', 'doing'), move('2026-11-03T08:00:00Z', 'doing', 'done'),
+      move('2026-11-05T08:00:00Z', 'done', 'doing'), move('2026-11-07T08:00:00Z', 'doing', 'done'),
+    ]),
+  ], { start: 'doing', end: 'done' });
+  assert.deepEqual(days(r), [['skip.md', 1], ['plain.md', 2], ['rework.md', 5]], 'sorted by finish time');
+  assert.equal(r.leadTime.points[2].finished, Date.parse('2026-11-07T08:00:00Z'));
+  assert.deepEqual(r.warnings, []);
+});
+
+test('stats: reopened cards are unfinished; cards finished without a logged move are left out and counted', () => {
+  const r = run([
+    card('reopened.md', 'doing', [move('2026-11-02T08:00:00Z', 'todo', 'done'), move('2026-11-03T08:00:00Z', 'done', 'doing')]),
+    card('by-hand.md', 'done', []),
+    card('edited-outside.md', 'done', [move('2026-11-02T08:00:00Z', 'todo', 'doing')]), // jumped to done outside the UI
+    card('made-in-done.md', 'done', [created('2026-11-02T08:00:00Z')]), // made in the done column in the UI: logged
+  ], { start: 'doing', end: 'done' });
+  assert.deepEqual(days(r), [['made-in-done.md', 0]]);
+  assert.equal(r.excluded, 2);
+  assert.deepEqual(r.throughput.map((w) => w.count).reduce((a, b) => a + b), 1);
+});
+
+test('stats: start and end default to the second and last status columns; bad choices warn', () => {
+  const cards = [card('a.md', 'done', [move('2026-11-02T08:00:00Z', 'todo', 'doing'), move('2026-11-03T08:00:00Z', 'doing', 'done')])];
+  let r = run(cards);
+  assert.deepEqual([r.start, r.end], ['doing', 'done']);
+  assert.deepEqual(r.columns.map((c) => c.label), ['todo', 'doing', 'review', 'done']);
+
+  r = run(cards, { start: 'nope', end: 'done' });
+  assert.equal(r.start, 'doing');
+  assert.match(r.warnings[0], /nope.*todo, doing, review, done/);
+
+  r = run(cards, { start: 'done', end: 'doing' });
+  assert.match(r.warnings[0], /end column must come after the start column/);
+  assert.deepEqual([r.leadTime.points, r.throughput, r.wip.days], [[], [], []]);
+});
+
+test('stats: percentiles snap to a real value and need 5 finished cards', () => {
+  const finished = (n: number) => Array.from({ length: n }, (_, i) => card(`c${i}.md`, 'done', [
+    move('2026-11-02T00:00:00Z', 'todo', 'doing'), move(`2026-11-${String(3 + i * 2).padStart(2, '0')}T00:00:00Z`, 'doing', 'done'),
+  ]));
+  let r = run(finished(4), { start: 'doing', end: 'done' });
+  assert.deepEqual([r.leadTime.p50, r.leadTime.p85], [null, null]);
+  r = run(finished(5), { start: 'doing', end: 'done' }); // 1, 3, 5, 7, 9 days
+  assert.deepEqual([r.leadTime.p50, r.leadTime.p85], [5, 9]); // sorted[floor(5 × 0.5)], sorted[floor(5 × 0.85)]
+});
+
+test('stats: throughput per local Monday week by default, with weeks cut by the range marked partial', () => {
+  const r = run([
+    // Sunday 23:30 local = Sunday 22:30 UTC: still the week of Monday 2 Nov.
+    card('sun.md', 'done', [move('2026-11-02T08:00:00Z', 'todo', 'doing'), move('2026-11-08T22:30:00Z', 'doing', 'done')]),
+    // Monday 00:30 local = Sunday 23:30 UTC: the next week.
+    card('mon.md', 'done', [move('2026-11-02T08:00:00Z', 'todo', 'doing'), move('2026-11-08T23:30:00Z', 'doing', 'done')]),
+  ], { start: 'doing', end: 'done', from: '2026-11-04', to: '2026-11-18' });
+  assert.deepEqual(r.throughput, [
+    { period: '2026-11-02', count: 1, partial: true },
+    { period: '2026-11-09', count: 1, partial: false },
+    { period: '2026-11-16', count: 0, partial: true },
+  ]);
+});
+
+test('stats: WIP counts each card in the column it was in at the end of each local day', () => {
+  const r = run([
+    // Into doing 23:30 local on the 10th, on to review 00:30 local on the 11th.
+    card('a.md', 'review', [move('2026-11-10T22:30:00Z', 'todo', 'doing'), move('2026-11-10T23:30:00Z', 'doing', 'review')]),
+    // Passes through doing within one day: never counted there.
+    card('b.md', 'review', [move('2026-11-10T08:00:00Z', 'todo', 'doing'), move('2026-11-10T09:00:00Z', 'doing', 'review')]),
+    // Archived on the 11th: gone from that day on.
+    card('c.md', 'todo', [`2026-11-11T08:00:00Z m archived: (none) → 2026-11-11T08:00:00Z`], { archived: '2026-11-11T08:00:00Z' }),
+  ], { from: '2026-11-10', to: '2026-11-11' });
+  assert.deepEqual(r.wip.days, ['2026-11-10', '2026-11-11']);
+  const counts = Object.fromEntries(r.wip.columns.map((c) => [c.label, c.counts]));
+  assert.deepEqual(counts, { todo: [1, 0], doing: [1, 0], review: [1, 2], done: [0, 0] });
+  assert.deepEqual(r.wip.ticked, ['doing', 'review'], 'ticked by default: start column up to, not including, the end column');
+});
+
+test('stats: type filter, all types by default and null for cards without a type', () => {
+  const done = (name: string, type: string | null) =>
+    card(name, 'done', [move('2026-11-02T08:00:00Z', 'todo', 'doing'), move('2026-11-03T08:00:00Z', 'doing', 'done')], { type });
+  const cards = [done('bug.md', 'bug'), done('feat.md', 'feature'), done('none.md', null)];
+  assert.equal(run(cards).leadTime.points.length, 3);
+  assert.deepEqual(run(cards, { type: 'bug' }).leadTime.points.map((p) => p.name), ['bug.md']);
+  assert.deepEqual(run(cards, { type: null }).leadTime.points.map((p) => p.name), ['none.md']);
+});
+
+test('stats: the range defaults to the last 12 weeks, clipped to the first event; bad dates warn', () => {
+  const cards = [card('a.md', 'doing', [move('2026-11-20T08:00:00Z', 'todo', 'doing')], { created: '2026-11-20T08:00:00Z' })];
+  let r = stats(cards, ['todo', 'doing'], cfg, NOW, {});
+  assert.deepEqual([r.from, r.to], ['2026-11-20', '2026-12-01']);
+  const old = [card('a.md', 'doing', [], { created: '2025-01-01T00:00:00Z' })];
+  r = stats(old, ['todo', 'doing'], cfg, NOW, {});
+  assert.deepEqual([r.from, r.to], ['2026-09-09', '2026-12-01']);
+  r = stats(old, ['todo', 'doing'], cfg, NOW, { from: '1 Nov', to: '2026-11-31' });
+  assert.deepEqual([r.from, r.to], ['2026-09-09', '2026-12-01']);
+  assert.equal(r.warnings.length, 2);
+});
+
+test('stats: on a board of two columns the defaults are first and last', () => {
+  const r = stats([card('a.md', 'todo', [])], ['todo', 'done'], cfg, NOW, {});
+  assert.deepEqual([r.start, r.end, r.warnings], ['todo', 'done', []]);
+});
+
+test('stats: an empty board gives empty charts without warnings, even with remembered choices', () => {
+  const r = stats([], [], cfg, NOW, { start: 'doing', end: 'done' });
+  assert.deepEqual([r.columns, r.warnings, r.leadTime.points], [[], [], []]);
+});
+
+test('stats: throughput per day or per month; unknown resolutions fall back to week', () => {
+  const done = (name: string, at: string) => card(name, 'done', [move('2026-10-20T08:00:00Z', 'todo', 'doing'), move(at, 'doing', 'done')]);
+  // 31 Oct 23:30 local = 22:30 UTC: still October.
+  const cards = [done('oct.md', '2026-10-31T22:30:00Z'), done('nov.md', '2026-11-02T08:00:00Z'), done('nov2.md', '2026-11-02T09:00:00Z')];
+  const q = { start: 'doing', end: 'done', from: '2026-10-30', to: '2026-11-02' };
+  assert.deepEqual(run(cards, { ...q, per: 'day' }).throughput, [
+    { period: '2026-10-30', count: 0, partial: false },
+    { period: '2026-10-31', count: 1, partial: false },
+    { period: '2026-11-01', count: 0, partial: false },
+    { period: '2026-11-02', count: 2, partial: false },
+  ]);
+  assert.deepEqual(run(cards, { ...q, per: 'month' }).throughput, [
+    { period: '2026-10-01', count: 1, partial: true },
+    { period: '2026-11-01', count: 2, partial: true },
+  ]);
+  const r = run(cards, { ...q, per: 'fortnight' });
+  assert.equal(r.per, 'week');
+  assert.match(r.warnings[0], /fortnight.*day, week, month/);
+});

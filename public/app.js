@@ -1,4 +1,6 @@
 // Markanban UI. Talks only to the HTTP API; every change re-fetches the board.
+import { bars, monthLabel, scatter } from './charts.js';
+
 const $ = (sel) => document.querySelector(sel);
 const boardEl = $('#board');
 const dialog = $('#card-dialog');
@@ -144,7 +146,8 @@ async function load() {
     // Files dropped into the card's folder by hand show up in the open dialog too (fields are left alone).
     const open = current && board.cards.find((c) => c.name === current.name);
     if (open) { current.attachments = open.attachments; renderAttachments(current); }
-    if (!hashSynced) { hashSynced = true; syncFromHash(); }
+    if (!hashSynced) { hashSynced = true; syncStats(); syncFromHash(); }
+    if (statsOpen) loadStats();
   } catch (e) {
     showError(`Could not load board: ${e.message}`);
   }
@@ -480,9 +483,13 @@ function render() {
 
 // The address bar follows the dialog (#card=<file name>): opening a card sets the hash, and the
 // hashchange handler below does the showing, so clicks, Back/Forward and pasted links share one path.
-const cardHash = (name) => `#card=${encodeURIComponent(name)}`;
+// In Stats the hash keeps `stats` too (#stats&card=…), so closing the card returns to the charts.
+const cardHash = (name, keepStats = statsOpen) => `#${keepStats ? 'stats&' : ''}card=${encodeURIComponent(name)}`;
 const hashedCard = () => new URLSearchParams(location.hash.slice(1)).get('card');
-const clearHash = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
+const clearHash = () => {
+  if (statsOpen) history.replaceState(null, '', '#stats');
+  else if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+};
 
 function openCard(card) {
   if (hashedCard() === card.name) showCard(card);
@@ -657,7 +664,7 @@ addEventListener('hashchange', syncFromHash);
 let copyTimer;
 $('#copy-link').addEventListener('click', async (e) => {
   if (!current) return;
-  const url = location.origin + location.pathname + cardHash(current.name);
+  const url = location.origin + location.pathname + cardHash(current.name, false);
   const btn = e.currentTarget;
   try {
     await navigator.clipboard.writeText(url);
@@ -767,7 +774,7 @@ function exitReplay() {
 }
 
 $('#replay-start').addEventListener('click', () => {
-  if (!board || replaying) return;
+  if (!board || replaying || statsOpen) return;
   replaying = { ...board.replay, t: board.replay.start, playing: false, shown: null };
   replayTime.min = replaying.start;
   replayTime.max = replaying.end;
@@ -787,6 +794,123 @@ boardEl.addEventListener('pointerdown', (e) => {
   exit.classList.add('nudge');
 });
 $('#replay-exit').addEventListener('animationend', (e) => e.currentTarget.classList.remove('nudge'));
+
+// --- stats (read-only charts) ----------------------------------------------
+// The server computes every number (/api/stats); this sends the viewer's choices and draws them.
+// Start, end, type, WIP columns and throughput resolution are personal view preferences in localStorage, never in the folder.
+// The date range starts as the server's default (last 12 weeks) each time Stats opens.
+
+const statsEls = { start: $('#stats-from-col'), end: $('#stats-to-col'), type: $('#stats-type'), from: $('#stats-from'), to: $('#stats-to'), per: $('#stats-per') };
+const SEGMENT_COLORS = ['blue', 'orange', 'green', 'purple', 'teal', 'pink', 'yellow', 'red', 'grey']; // --type-<color> tokens
+let statsOpen = false;
+let statsData = null;
+let statsPrefs = {};
+try { statsPrefs = JSON.parse(store.get('markanban-stats')) ?? {}; } catch { /* unreadable: defaults */ }
+const saveStatsPrefs = () => store.set('markanban-stats', JSON.stringify(statsPrefs));
+
+async function loadStats() {
+  const q = new URLSearchParams();
+  if (statsPrefs.start) q.set('start', statsPrefs.start);
+  if (statsPrefs.end) q.set('end', statsPrefs.end);
+  if (statsPrefs.type) q.set('type', statsPrefs.type === NONE ? '' : statsPrefs.type); // type= : cards without a type
+  if (statsEls.from.value) q.set('from', statsEls.from.value);
+  if (statsEls.to.value) q.set('to', statsEls.to.value);
+  if (statsPrefs.per) q.set('per', statsPrefs.per);
+  try {
+    statsData = await api('GET', `/api/stats?${q}`);
+    // Keep what the server used, so a remembered column that's gone warns once, not on every visit.
+    Object.assign(statsPrefs, { start: statsData.start, end: statsData.end, per: statsData.per });
+    saveStatsPrefs();
+    if (statsOpen) renderStats();
+  } catch (e) {
+    showError(`Could not load stats: ${e.message}`);
+  }
+}
+
+const emptyNote = (text) => h('p', { class: 'empty' }, text);
+
+function renderStats() {
+  const r = statsData;
+  const labels = r.columns.map((c) => c.label);
+  for (const key of ['start', 'end']) {
+    statsEls[key].replaceChildren(...labels.map((l) => h('option', { value: l }, l)));
+    statsEls[key].value = r[key] ?? '';
+  }
+  statsEls.type.value = statsPrefs.type ?? '';
+  fillSelect(statsEls.type, 'types', board.cards.flatMap((c) => c.type ?? []), board.cards.some((c) => !c.type));
+  for (const radio of statsEls.per.querySelectorAll('input')) radio.checked = radio.value === r.per;
+  statsEls.from.value = r.from;
+  statsEls.to.value = r.to;
+  const warnings = [...(board.warnings ?? []), ...r.warnings];
+  $('#warnings').replaceChildren(...warnings.map((w) => h('div', {}, `⚠️ ${w}`)));
+  $('#warnings').hidden = !warnings.length;
+  $('#stats-excluded').hidden = !(r.excluded > 0);
+  $('#stats-excluded').textContent = `${r.excluded} finished card(s) have no logged move into the end column, so lead time and throughput leave them out.`;
+
+  const { points, p50, p85 } = r.leadTime;
+  const range = `between ${r.from} and ${r.to}`;
+  $('#lead-note').textContent = !points.length ? '' : `${points.length} card(s) · ${p50 === null
+    ? 'percentile lines need 5 finished cards' : `85% finished within ${p85} days, half within ${p50} days`}`;
+  $('#lead-chart').replaceChildren(points.length ? scatter({
+    label: `Lead time in days from ${r.start} to ${r.end}`, points, from: r.from, to: r.to,
+    lines: p50 === null ? [] : [{ label: 'p50', value: p50 }, { label: 'p85', value: p85 }],
+    onPick: (p) => { const card = board.cards.find((c) => c.name === p.name); if (card) openCard(card); },
+  }) : emptyNote(`No cards finished ${range}.`));
+
+  $('#throughput-chart').replaceChildren(points.length ? bars({
+    label: `Cards finished per ${r.per}`,
+    labels: r.throughput.map((p) => p.period),
+    series: [{ label: '', color: 'blue', values: r.throughput.map((p) => p.count) }],
+    partial: r.throughput.map((p) => p.partial),
+    partialNote: `partial ${r.per}`,
+    format: r.per === 'month' ? monthLabel : undefined,
+  }) : emptyNote(`No cards finished ${range}.`));
+
+  // WIP: the server counts every column; ticking columns only picks which segments to draw.
+  const color = (label) => SEGMENT_COLORS[labels.indexOf(label) % SEGMENT_COLORS.length];
+  const ticked = statsPrefs.wip?.filter((l) => labels.includes(l)) ?? r.wip.ticked;
+  $('#wip-columns').replaceChildren(...labels.map((l) => h('label', {},
+    h('input', { type: 'checkbox', value: l, checked: ticked.includes(l), onchange: () => {
+      statsPrefs.wip = [...$('#wip-columns').querySelectorAll('input:checked')].map((el) => el.value);
+      saveStatsPrefs();
+      renderStats();
+    } }),
+    h('span', { class: 'swatch', style: `--swatch: var(--type-${color(l)})` }), l)));
+  const series = r.wip.columns.filter((c) => ticked.includes(c.label)).map((c) => ({ label: c.label, color: color(c.label), values: c.counts }));
+  $('#wip-chart').replaceChildren(r.wip.days.length && series.length
+    ? bars({ label: 'Work in progress per day', labels: r.wip.days, series })
+    : emptyNote(series.length ? 'No days to show.' : 'Tick one or more columns to count.'));
+}
+
+// Stats is open while the hash has `stats` (#stats, or #stats&card=… with a card open on top).
+function syncStats() {
+  const want = new URLSearchParams(location.hash.slice(1)).has('stats') && !replaying;
+  if (want === statsOpen) return;
+  statsOpen = want;
+  document.body.classList.toggle('stats-open', want);
+  $('#stats').hidden = !want;
+  boardEl.hidden = want;
+  if (want) {
+    statsEls.from.value = statsEls.to.value = '';
+    loadStats();
+  } else if (board) render();
+}
+addEventListener('hashchange', syncStats);
+
+$('#stats-start').addEventListener('click', () => { if (!replaying) location.hash = 'stats'; });
+$('#stats-exit').addEventListener('click', () => { location.hash = ''; });
+for (const key of ['start', 'end']) {
+  statsEls[key].addEventListener('change', () => {
+    statsPrefs[key] = statsEls[key].value;
+    delete statsPrefs.wip; // new range of columns: tick its default WIP columns again
+    saveStatsPrefs();
+    loadStats();
+  });
+}
+statsEls.type.addEventListener('change', () => { statsPrefs.type = statsEls.type.value; saveStatsPrefs(); loadStats(); });
+statsEls.per.addEventListener('change', (e) => { statsPrefs.per = e.target.value; saveStatsPrefs(); loadStats(); });
+statsEls.from.addEventListener('change', loadStats);
+statsEls.to.addEventListener('change', loadStats);
 
 // --- live updates ----------------------------------------------------------
 

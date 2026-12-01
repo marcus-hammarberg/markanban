@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyChange, newCard, parseCard, slug, type Change } from './card.ts';
 import { CONFIG_FILE, orderColumns, orderLanes, parseConfig, placeCard, rankOrder, replay, setConfigColumns, typeColor, wipLimit } from './board.ts';
+import { stats } from './stats.ts';
 import type { Storage } from './storage.ts';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
@@ -269,6 +270,14 @@ export function createServer(storage: Storage, user: string) {
       if (req.method === 'GET' && url.pathname === '/api/board') {
         const b = await board();
         return send({ ...b, replay: replay(b.cards, b.columns.map((c) => c.key), b.config, Date.now()) });
+      }
+      if (req.method === 'GET' && url.pathname === '/api/stats') {
+        const b = await board();
+        const q = url.searchParams;
+        const opt = (k: string) => q.get(k) ?? undefined;
+        // type absent = all types; type= (empty) = cards without a type.
+        const type = q.has('type') ? q.get('type') || null : undefined;
+        return send(stats(b.cards, b.columns.map((c) => c.key), b.config, Date.now(), { start: opt('start'), end: opt('end'), type, from: opt('from'), to: opt('to'), per: opt('per') }));
       }
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });

@@ -113,6 +113,7 @@ Lanes are made and renamed in Finder or Explorer, not on the board. Boards witho
 - **Archive** cards you're done with. They disappear from the board; tick **Show archived** to see them again and unarchive. There's no delete button: to remove a card for good, delete its file.
 - **Filter** with the row above the board: search text (headings, card text, comments and attachment names), or pick a type, assignee or tag.
 - **Replay** shows how the board got here: **▶ Replay** in the top right plays back how cards moved between columns, 8 hours per second. Drag the slider to jump around, and use the filters to follow one person or tag. The board is read-only while replaying; **Exit replay** brings back the live board.
+- **Stats** shows how work flows, from the card history: **Stats** in the top right opens three charts. **Lead time** is how many days each card took from the start column to the end column you pick (dots, with lines where half and 85% of cards finished); click a dot to open the card. **Throughput** is how many cards reached the end column per day, week or month (pick one next to the chart). **Work in progress** is how many cards sat in each column at the end of every day; tick the columns to count. Pick a type to look at one kind of card, and a date range (the last 12 weeks to begin with). **Back to board** returns.
 - **Theme**: the board follows your system's light or dark mode. The theme menu in the top right picks System, Light, Dark or Whiteboard, which turns the board into a whiteboard covered in sticky notes.
 
 ## History and comments
@@ -205,7 +206,7 @@ Markanban only accepts connections from your own computer; it isn't reachable fr
 
 - Replay shows every card in the lane it's in now; moves between lanes aren't replayed.
 - Card text and comments are shown as plain text; markdown isn't rendered yet.
-- Changes made outside the board (in an editor or by sync) aren't recorded in the history, so Replay can't show them: such a card jumps to where it is now at the end.
+- Changes made outside the board (in an editor or by sync) aren't recorded in the history, so Replay can't show them: such a card jumps to where it is now at the end. Stats leaves such cards out of lead time and throughput, and says how many.
 - A card file Markanban can't read (for example, no permission) is left out and a warning names it.
 
 ## Contributing

@@ -1,0 +1,153 @@
+// Stats: lead time, throughput and WIP, computed from the same changelog timelines as Replay.
+// Nothing is cached or written: every request rebuilds the dataset from the cards just read.
+//
+// Days and weeks follow the server's local time zone; changelog timestamps stay UTC.
+import { cardTimeline, replay, type ReplayCard, type Step } from './board.ts';
+
+export interface StatsCard extends ReplayCard { heading: string; type: string | null }
+
+/** The viewer's choices, as sent by the browser. Missing or invalid ones fall back to defaults. */
+interface Query {
+  start?: string; // column label
+  end?: string;
+  type?: string | null; // undefined = all types, null = cards without a type
+  from?: string; // YYYY-MM-DD, local
+  to?: string;
+  per?: string; // throughput resolution: day, week or month
+}
+
+const DAY = 86_400_000;
+const RANGE_DAYS = 12 * 7;
+const MIN_FOR_PERCENTILES = 5;
+
+// ---- local calendar days ----
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const dayOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+/** Start of a local day, in ms; `add` days later (DST-safe, unlike adding 24 h). */
+const dayStart = (day: string, add = 0) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d + add).getTime(); };
+const isDay = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && dayOf(dayStart(s)) === s;
+const PERIODS = ['day', 'week', 'month'] as const;
+type Period = (typeof PERIODS)[number];
+/** The first day of the period a local day is in: itself, its Monday, or the 1st of its month. */
+function periodOf(day: string, per: Period) {
+  if (per === 'day') return day;
+  if (per === 'month') return `${day.slice(0, 7)}-01`;
+  return dayOf(dayStart(day, -((new Date(dayStart(day)).getDay() + 6) % 7)));
+}
+/** The first day of the next period. */
+function nextPeriod(start: string, per: Period) {
+  if (per !== 'month') return dayOf(dayStart(start, per === 'day' ? 1 : 7));
+  const d = new Date(dayStart(start));
+  return dayOf(new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime());
+}
+
+/** Percentile snapped to a real value: sorted[floor(N × p)]. */
+const percentile = (sorted: number[], p: number) => sorted[Math.floor(sorted.length * p)];
+
+/** The step in force at time t (the last one at or before t), or null before the card exists. */
+function stepAt(steps: Step[], t: number): Step | null {
+  let found: Step | null = null;
+  for (const s of steps) { if (s.at > t) break; found = s; }
+  return found;
+}
+
+export function stats(cards: StatsCard[], current: (string | null)[], config: { columns: string[]; noStatusColumn: string; wip: Record<string, number> }, now: number, q: Query) {
+  const warnings: string[] = [];
+  const timelines = new Map(cards.map((c) => [c.name, cardTimeline(c, now)]));
+  const { start: firstEvent, columns: all } = replay(cards, current, config, now);
+  const columns = all.map(({ key, label }) => ({ key, label }));
+  const labels = columns.map((c) => c.label);
+  const statusLabels = columns.filter((c) => c.key !== null).map((c) => c.label);
+
+  // Start and end columns: by label, as shown on the board. Default: second (first on a board of
+  // two) and last status column.
+  const pick = (which: string, wanted: string | undefined, fallback: string | undefined) => {
+    if (!labels.length) return undefined; // empty board: nothing to choose, nothing to warn about
+    if (wanted === undefined || labels.includes(wanted)) return wanted ?? fallback;
+    warnings.push(`${which} column "${wanted}" doesn't exist, using ${fallback}. Columns: ${labels.join(', ')}`);
+    return fallback;
+  };
+  const start = pick('start', q.start, statusLabels[statusLabels.length > 2 ? 1 : 0] ?? labels[0]);
+  const end = pick('end', q.end, statusLabels.at(-1) ?? labels.at(-1));
+
+  // Date range: local days, default the last 12 weeks, clipped to the first event.
+  const today = dayOf(now);
+  const defaultFrom = [dayOf(dayStart(today, 1 - RANGE_DAYS)), dayOf(firstEvent)].sort().at(-1)!;
+  const date = (which: string, wanted: string | undefined, fallback: string) => {
+    if (wanted === undefined || isDay(wanted)) return wanted ?? fallback;
+    warnings.push(`${which} date "${wanted}" isn't a date like 2026-11-30, using ${fallback}`);
+    return fallback;
+  };
+  let from = date('from', q.from, defaultFrom);
+  let to = date('to', q.to, today);
+  if (from > to) {
+    warnings.push(`from date ${from} is after to date ${to}, using the last 12 weeks`);
+    [from, to] = [defaultFrom, today];
+  }
+
+  let per: Period = 'week';
+  if (q.per !== undefined) {
+    if ((PERIODS as readonly string[]).includes(q.per)) per = q.per as Period;
+    else warnings.push(`throughput per "${q.per}" isn't one of ${PERIODS.join(', ')}, using week`);
+  }
+
+  const s = start === undefined ? -1 : labels.indexOf(start);
+  const e = end === undefined ? -1 : labels.indexOf(end);
+  const result = {
+    columns, start, end, from, to, per, warnings, excluded: 0,
+    leadTime: { points: [] as { name: string; heading: string; finished: number; days: number }[], p50: null as number | null, p85: null as number | null },
+    throughput: [] as { period: string; count: number; partial: boolean }[], // period = its first day
+    wip: { days: [] as string[], columns: [] as { label: string; counts: number[] }[], ticked: [] as string[] },
+  };
+  if (s < 0 || e <= s) {
+    if (s >= 0) warnings.push(`The end column must come after the start column (${labels.join(', ')})`);
+    return result;
+  }
+
+  const rank = new Map(columns.map((c, i) => [c.key, i]));
+  const chosen = cards.filter((c) => q.type === undefined || c.type === q.type);
+  const rangeStart = dayStart(from);
+  const rangeEnd = dayStart(to, 1);
+
+  // Lead time and throughput: only moves the changelog vouches for.
+  const finished: { card: StatsCard; at: number; days: number }[] = [];
+  for (const card of chosen) {
+    const { steps, logged } = timelines.get(card.name)!;
+    const r = (step: Step) => rank.get(step.status)!;
+    if (r(steps.at(-1)!) < e) continue; // not finished now (never, or reopened)
+    const started = steps.find((st, i) => logged[i] && r(st) >= s);
+    const finishes = steps.filter((st, i) => logged[i] && r(st) >= e && (i === 0 || r(steps[i - 1]) < e));
+    const last = finishes.at(-1);
+    if (!started || !last) { result.excluded++; continue; }
+    finished.push({ card, at: last.at, days: Math.round(((last.at - started.at) / DAY) * 10) / 10 });
+  }
+  const inRange = finished.filter((f) => f.at >= rangeStart && f.at < rangeEnd).sort((a, b) => a.at - b.at);
+  result.leadTime.points = inRange.map((f) => ({ name: f.card.name, heading: f.card.heading, finished: f.at, days: f.days }));
+  if (inRange.length >= MIN_FOR_PERCENTILES) {
+    const sorted = inRange.map((f) => f.days).sort((a, b) => a - b);
+    result.leadTime.p50 = percentile(sorted, 0.5);
+    result.leadTime.p85 = percentile(sorted, 0.85);
+  }
+
+  for (let period = periodOf(from, per); period <= to; period = nextPeriod(period, per)) {
+    const periodStart = dayStart(period);
+    const periodEnd = dayStart(nextPeriod(period, per));
+    const count = inRange.filter((f) => f.at >= periodStart && f.at < periodEnd).length;
+    result.throughput.push({ period, count, partial: periodStart < rangeStart || periodEnd > rangeEnd });
+  }
+
+  // WIP: every card (logged or not) in the column it was in at the end of each local day.
+  for (let day = from; day <= to; day = dayOf(dayStart(day, 1))) result.wip.days.push(day);
+  const counts = columns.map(() => result.wip.days.map(() => 0));
+  result.wip.days.forEach((day, d) => {
+    const t = Math.min(dayStart(day, 1) - 1, now);
+    for (const card of chosen) {
+      const step = stepAt(timelines.get(card.name)!.steps, t);
+      if (step && !step.archived) counts[rank.get(step.status)!][d]++;
+    }
+  });
+  result.wip.columns = columns.map((c, i) => ({ label: c.label, counts: counts[i] }));
+  result.wip.ticked = labels.slice(s, e);
+  return result;
+}

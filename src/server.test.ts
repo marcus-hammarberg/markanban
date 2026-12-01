@@ -359,3 +359,26 @@ test('lanes: cards in folders, moved by the board with their attachments, never 
   res = await fetch(`${base}/api/cards`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ heading: 'Frontend' }) });
   assert.deepEqual(await res.json(), { name: 'frontend-2.md' });
 });
+
+test('API: stats are computed by the server from the changelogs', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'markanban-'));
+  const server = createServer(createStorage(dir), 'tester');
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  const json = (method: string, url: string, body?: unknown) =>
+    fetch(base + url, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json());
+
+  await json('POST', '/api/cards', { heading: 'Bug', status: 'todo' });
+  await json('PATCH', '/api/cards/bug.md', { fields: { status: 'doing', type: 'bug' } });
+  await json('PATCH', '/api/cards/bug.md', { fields: { status: 'done' } });
+  await json('POST', '/api/cards', { heading: 'Chore', status: 'doing' });
+
+  const all = await json('GET', '/api/stats');
+  assert.deepEqual([all.start, all.end], ['doing', 'done']);
+  assert.deepEqual(all.leadTime.points.map((p: { name: string }) => p.name), ['bug.md']);
+  assert.equal(all.wip.columns.find((c: { label: string }) => c.label === 'doing').counts.at(-1), 1);
+  assert.equal((await json('GET', '/api/stats?type=')).leadTime.points.length, 0, 'type= means cards without a type');
+  assert.equal((await json('GET', '/api/stats?type=bug')).leadTime.points.length, 1);
+  assert.match((await json('GET', '/api/stats?start=nope')).warnings[0], /nope/);
+});

@@ -22,6 +22,7 @@
     <h1 id="title">Markanban</h1>
     <label class="toggle"><input type="checkbox" id="show-archived"> Show archived</label>
     <button type="button" id="replay-start" title="Play back how cards moved over time">▶ Replay</button>
+    <button type="button" id="stats-start" title="Lead time, throughput and work in progress">Stats</button>
     <select id="theme" title="Theme" aria-label="Theme">
       <option value="system">◐ System</option>
       <option value="light">☀ Light</option>
@@ -46,6 +47,35 @@
     <button type="button" id="replay-exit">Exit replay</button>
   </div>
   <main id="board" class="board"></main>
+  <section id="stats" class="stats" hidden>
+    <div class="stats-bar">
+      <label>Start column <select id="stats-from-col"></select></label>
+      <label>End column <select id="stats-to-col"></select></label>
+      <label>Type <select id="stats-type"></select></label>
+      <label>From <input type="date" id="stats-from"></label>
+      <label>To <input type="date" id="stats-to"></label>
+      <button type="button" id="stats-exit">Back to board</button>
+    </div>
+    <p id="stats-excluded" class="muted" hidden></p>
+    <figure class="stats-chart">
+      <figcaption><strong>Lead time</strong> <span class="muted" id="lead-note"></span></figcaption>
+      <div id="lead-chart"></div>
+    </figure>
+    <figure class="stats-chart">
+      <figcaption><strong>Throughput</strong> <span class="muted">cards finished per</span>
+        <span id="stats-per" class="radios" role="radiogroup" aria-label="Throughput per">
+          <label><input type="radio" name="stats-per" value="day"> day</label>
+          <label><input type="radio" name="stats-per" value="week"> week</label>
+          <label><input type="radio" name="stats-per" value="month"> month</label>
+        </span></figcaption>
+      <div id="throughput-chart"></div>
+    </figure>
+    <figure class="stats-chart">
+      <figcaption><strong>Work in progress</strong> <span class="muted">cards per column at the end of each day</span></figcaption>
+      <fieldset id="wip-columns" class="wip-columns"><legend class="visually-hidden">Columns to count</legend></fieldset>
+      <div id="wip-chart"></div>
+    </figure>
+  </section>
 
   <dialog id="card-dialog">
     <form id="card-form" method="dialog">
