@@ -160,3 +160,38 @@ export function stats(cards: StatsCard[], current: (string | null)[], config: { 
   result.wip.ticked = labels.slice(s, e);
   return result;
 }
+
+/** A Statsinator import row. Optional fields are left out, not null. */
+interface ExportRow { issue_key: string; issue_type?: string; status: string; event_date: string; from_status?: string; issue_created: string; labels?: string }
+
+/**
+ * Stats export: one row per logged status change (and `card: created`), for every card. Archive
+ * changes and the unlogged jump to a card's current state are skipped. Sorted by key, then date.
+ */
+export function statsExport(cards: (StatsCard & { tags: string[] })[], noStatusColumn: string): ExportRow[] {
+  const iso = (ms: number) => new Date(ms).toISOString().replace(/\.000Z$/, 'Z'); // as the changelog writes it
+  const label = (s: string | null) => s || noStatusColumn;
+  const sorted = [...cards].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return sorted.flatMap((card) => {
+    const { steps, logged } = cardTimeline(card, Date.now());
+    const events = steps.flatMap((st, i): { at: number; status: string; from_status?: string }[] => {
+      if (!logged[i]) return [];
+      if (i === 0) return [{ at: st.at, status: label(st.status) }];
+      if (st.status === steps[i - 1].status) return []; // archive change
+      return [{ at: st.at, status: label(st.status), from_status: label(steps[i - 1].status) }];
+    });
+    if (!events.length) return [];
+    // Card created, as in stats(): never the birthtime; else the first exported row.
+    const created = iso(logged[0] || !card.birthtime ? steps[0].at : events[0].at);
+    const labels = card.tags.join(', ');
+    return events.map(({ at, status, from_status }) => ({
+      issue_key: card.name.replace(/\.md$/, ''),
+      ...(card.type ? { issue_type: card.type } : {}),
+      status,
+      event_date: iso(at),
+      ...(from_status ? { from_status } : {}),
+      issue_created: created,
+      ...(labels ? { labels } : {}),
+    }));
+  });
+}

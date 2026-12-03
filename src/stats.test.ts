@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stats, type StatsCard } from './stats.ts';
+import { stats, statsExport, type StatsCard } from './stats.ts';
 
 // Day and week buckets follow the local time zone; pin one so the tests mean the same everywhere.
 process.env.TZ = 'Europe/Stockholm'; // UTC+1 in November
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const cfg = { columns: [], noStatusColumn: 'No status', wip: {} };
-const card = (name: string, status: string | null, history: string[], over: Partial<StatsCard> = {}): StatsCard =>
-  ({ name, heading: name, type: null, status, archived: null, created: '2026-11-01T00:00:00Z', history, ...over });
+type TestCard = StatsCard & { tags: string[] };
+const card = (name: string, status: string | null, history: string[], over: Partial<TestCard> = {}): TestCard =>
+  ({ name, heading: name, type: null, status, archived: null, created: '2026-11-01T00:00:00Z', history, tags: [], ...over });
 const move = (at: string, from: string, to: string) => `${at} m status: ${from} → ${to}`;
 const created = (at: string) => `${at} m card: created`;
 const run = (cards: StatsCard[], q = {}) => stats(cards, ['todo', 'doing', 'review', 'done'], cfg, NOW, { from: '2026-11-01', to: '2026-12-01', ...q });
@@ -160,4 +161,36 @@ test('stats: Card created as start uses card: created, else the created field, n
   assert.equal(r.throughput.reduce((sum, p) => sum + p.count, 0), 4, 'throughput depends on the end column only');
   assert.deepEqual(r.wip.ticked, ['todo', 'doing', 'review'], 'every column before the end column');
   assert.deepEqual(r.warnings, []);
+});
+
+test('statsExport: a row per logged status change, created row without from_status; archive and unlogged jumps skipped', () => {
+  const rows = statsExport([
+    card('b.md', 'done', [
+      created('2026-11-02T08:00:00Z'), move('2026-11-03T08:00:00Z', 'todo', 'doing'),
+      `2026-11-04T08:00:00Z m archived: (none) → 2026-11-04T08:00:00Z`, move('2026-11-05T08:00:00Z', 'doing', 'review'),
+    ], { status: 'done', archived: '2026-11-04T08:00:00Z', type: 'bug', tags: ['ui', 'auth'] }), // review → done happened outside the UI
+    card('a.md', 'todo', []), // hand-made, never moved: no rows
+  ], 'No status');
+  assert.deepEqual(rows, [
+    { issue_key: 'b', issue_type: 'bug', status: 'todo', event_date: '2026-11-02T08:00:00Z', issue_created: '2026-11-02T08:00:00Z', labels: 'ui, auth' },
+    { issue_key: 'b', issue_type: 'bug', status: 'doing', event_date: '2026-11-03T08:00:00Z', from_status: 'todo', issue_created: '2026-11-02T08:00:00Z', labels: 'ui, auth' },
+    { issue_key: 'b', issue_type: 'bug', status: 'review', event_date: '2026-11-05T08:00:00Z', from_status: 'doing', issue_created: '2026-11-02T08:00:00Z', labels: 'ui, auth' },
+  ]);
+});
+
+test('statsExport: lane path kept, no status gets the label, sorted by key; issue_created falls back as in Stats', () => {
+  const rows = statsExport([
+    // created field, no card: created line: issue_created is the field
+    card('lane/z.md', null, [move('2026-11-03T08:00:00Z', '(none)', 'doing')], { created: '2026-11-01T09:00:00Z' }),
+    // only a birthtime: issue_created falls back to the first exported row
+    card('m.md', 'done', [move('2026-11-06T08:00:00Z', 'doing', 'done')], { created: '2026-10-01T00:00:00Z', birthtime: true }),
+    // hand-edited created after the first move: the earliest counts
+    card('k.md', 'doing', [move('2026-11-02T08:00:00Z', 'todo', 'doing')], { created: '2026-11-09T00:00:00Z' }),
+  ], 'Inbox');
+  assert.deepEqual(rows.map((r) => [r.issue_key, r.from_status, r.status, r.issue_created]), [
+    ['k', 'todo', 'doing', '2026-11-02T08:00:00Z'],
+    ['lane/z', 'Inbox', 'doing', '2026-11-01T09:00:00Z'],
+    ['m', 'doing', 'done', '2026-11-06T08:00:00Z'],
+  ]);
+  assert.ok(!('issue_type' in rows[0]) && !('labels' in rows[0]), 'empty type and tags are left out');
 });

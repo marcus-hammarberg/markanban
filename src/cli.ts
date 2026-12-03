@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
-import { mkdirSync, statSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { parseArgs } from 'node:util';
 import { createStorage } from './storage.ts';
 import { createServer } from './server.ts';
+import { CONFIG_FILE, parseConfig } from './board.ts';
+import { parseCard } from './card.ts';
+import { statsExport } from './stats.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -12,15 +15,18 @@ const { values, positionals } = parseArgs({
     port: { type: 'string', default: '4242' },
     user: { type: 'string' },
     'no-open': { type: 'boolean', default: false },
+    export: { type: 'string' },
     help: { type: 'boolean', short: 'h', default: false },
   },
 });
 
 if (values.help) {
   console.log(`Usage: markanban [folder] [--port 4242] [--user name] [--no-open] [-h|--help]
+       markanban [folder] --export stats.json
 
   folder      Folder of markdown cards, created if missing (default: current folder)
-  --user      Name written in changelogs (default: $MARKANBAN_USER, then OS user)`);
+  --user      Name written in changelogs (default: $MARKANBAN_USER, then OS user)
+  --export    Write the board's status history as Statsinator JSON to a file, then exit`);
   process.exit(0);
 }
 
@@ -31,6 +37,30 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 }
 
 const folder = positionals[0] ?? '.';
+
+if (values.export !== undefined) {
+  // Stats export: read-only, so a missing folder is a typo, not a new board.
+  if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
+    console.error(`Not a board folder: ${folder}`);
+    process.exit(1);
+  }
+  const storage = createStorage(folder);
+  const config = parseConfig((await storage.read(CONFIG_FILE)) ?? '');
+  const { files, unreadable } = await storage.list();
+  for (const u of unreadable) console.error(`Skipped ${u.name}: ${u.message}`);
+  const rows = statsExport(files.map((f) => parseCard(f.text, f)), config.noStatusColumn);
+  try {
+    writeFileSync(values.export, `${JSON.stringify(rows, null, 2)}\n`);
+  } catch (e) {
+    console.error(`Could not write ${values.export}: ${(e as Error).message}`);
+    process.exit(1);
+  }
+  const exported = new Set(rows.map((r) => r.issue_key)).size;
+  const left = files.length - exported;
+  const n = (count: number, what: string) => `${count} ${what}${count === 1 ? '' : 's'}`;
+  console.log(`Exported ${n(rows.length, 'row')} from ${n(exported, 'card')} to ${values.export}${left ? ` (${n(left, 'card')} without logged moves left out)` : ''}`);
+  process.exit(0);
+}
 const existing = statSync(folder, { throwIfNoEntry: false });
 if (!existing) {
   // Zero setup: a new board is just a new folder. Say so, so a typo doesn't go unnoticed.

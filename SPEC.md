@@ -416,13 +416,42 @@ Sharing a board = putting the folder in a sync client's folder (Google Drive for
 
 **Tests.** The stats computation in `src/` gets `node:test` cases for every rule above: skipping, rework, no-history exclusion, end-of-day counting, partial weeks, local-time buckets, percentile snapping and the 5-card threshold.
 
+### Stats export
+
+**Goal.** Hand a board's flow history to Statsinator, which imports a JSON array with one row per status change and does its own filtering and charts. Read-only: nothing in the board folder is written.
+
+**CLI only.** `markanban ./my-board --export stats.json` reads the board, writes the file and exits: no server, no browser, no endpoint. A missing board folder is an error (no folder is created to export it). The file is written as UTF-8 wherever the user points it, overwriting an existing one, like `cp`. Not stdout: `>` in Windows PowerShell 5 writes UTF-16. It prints `Exported N rows from M cards to <file>`, plus how many cards were left out for having no logged moves.
+
+**Whole board.** Every card, archived ones and every lane included. No start/end column, type or date range: filtering happens in Statsinator.
+
+**Rows.** From the same timeline as Stats (`cardTimeline`), logged events only:
+
+- `card: created` → a row for the column it was made in, without `from_status`.
+- Each logged status change → a row with `from_status`.
+- Archive changes and the unlogged jump to a card's current state (edited outside the UI) are skipped. A card with no logged moves gives no rows.
+
+**Fields**, in the template's order, values as raw as possible:
+
+| Field | Value |
+| --- | --- |
+| `issue_key` | Card path without `.md`: `fix-bug`, `frontend/fix-bug` |
+| `issue_type` | `type`; left out when the card has none |
+| `status`, `from_status` | Status as written; no status → the no-status label (default "No status") |
+| `event_date` | Changelog timestamp, ISO UTC with `Z` |
+| `issue_created` | The *Card created* time from Stats (`card: created`, else `created`, never the birthtime, earliest logged move if sooner); without one, the card's first row's `event_date` |
+| `labels` | Tags joined as one string (`ui, auth`), from either tag form; left out when none |
+
+A card's current type and tags are used on all its rows, as in Stats.
+
+**Output.** Rows sorted by `issue_key`, then `event_date`, so two exports of the same board are identical. `JSON.stringify(rows, null, 2)` and a newline; an empty board gives `[]`. The rows come from a pure `statsExport` in `src/stats.ts` (tested); `src/cli.ts` writes the file.
+
 ## Import (Proposed)
 
 A plan, not a task: build it when the user asks.
 
 **Goal.** Create cards from a CSV or JSON export of another tool (Statsinator-style: one row per status transition with issue key, type, status, event date and created date), so an existing team's history shows up on the board, in Replay and in Stats. The imported history becomes ordinary card files with a `## Changelog`; nothing is kept outside the folder. Each card gets `created:` from the source's creation date (`issue_created`), so *Card created* works in Stats.
 
-To be designed after Stats.
+Not designed yet. The "export to Statsinator" the user once asked for turned out to be the other direction, built as Stats export (above); its field mapping is the starting point here.
 
 ## Launcher (Proposed)
 
@@ -472,6 +501,7 @@ A plan, not a task: build it when the user asks.
 - Board-level default theme in `.markanban.yml`
 - Replaying lane moves
 - Lane select in Stats
+- Whiteboard theme for the rest of the controls: dropdowns and date fields (filters, theme menu, Stats), and the Stats charts (marker titles, a drawn frame instead of white panels), like its hand-drawn buttons
 
 ## Out of scope
 

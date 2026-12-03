@@ -19,6 +19,7 @@ This opens the board in your browser at <http://localhost:4242>. The folder is c
 | `--port 4242` | Port to run on |
 | `--user anna` | Your name in comments and history (see [Who you are](#who-you-are)) |
 | `--no-open` | Don't open the browser automatically |
+| `--export stats.json` | Write the board's status history as JSON for [Statsinator](#exporting-to-statsinator), then exit |
 | `--help` | Show usage |
 
 ### Starting a new board
@@ -135,6 +136,16 @@ The session timeout is 5 minutes.
 ```
 
 The card view shows comments and history separately from the card's text. Changes made directly in the file aren't recorded.
+
+## Exporting to Statsinator
+
+To look at the board's flow in Statsinator, export its history and import the file there:
+
+```sh
+npx github:marcus-hammarberg/markanban ./my-board --export stats.json
+```
+
+This writes one row per status change for every card, archived ones too, then exits without starting the board. A card is identified by its file name without `.md` (`frontend/fix-login` in a lane); its type and tags come along as `issue_type` and `labels`. Only moves recorded in the history are exported, so a card that was never moved on the board is left out (the export says how many). Filtering by type or date happens in Statsinator.
 
 ## Colors
 
