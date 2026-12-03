@@ -69,8 +69,6 @@
 :root[data-theme="whiteboard"] .filters { background: transparent; border-bottom: none; }
 :root[data-theme="whiteboard"] .topbar h1 { font-family: var(--font-marker); font-weight: normal; font-size: 24px; color: var(--ink-black); }
 :root[data-theme="whiteboard"] .filters { padding-top: 0; }
-:root[data-theme="whiteboard"] .filters input,
-:root[data-theme="whiteboard"] .filters select { background: var(--surface); }
 
 /* The board itself: white surface with faint ghosts of old, erased writing and a sheen,
    an aluminium frame, and a marker tray (with markers and an eraser) along the bottom edge.
@@ -285,20 +283,41 @@
 :root[data-theme="whiteboard"] .cell .folded { color: var(--ink-black); font-family: var(--font-hand); font-size: 16px; opacity: 0.6; }
 :root[data-theme="whiteboard"] .lane-head .count { color: inherit; opacity: 0.55; font-size: 15px; }
 
-/* Buttons on the board (header, filters, replay bar, Stats) are drawn on the whiteboard too:
-   marker lettering in a wobbly hand-drawn outline, no fill. The card dialog keeps normal buttons. */
+/* Controls on the board (header, filters, replay bar, Stats) are drawn on the whiteboard too:
+   marker lettering in a wobbly hand-drawn outline, through the control tokens. They are set on
+   these parts only, so the card dialog keeps normal controls. */
+:root[data-theme="whiteboard"] :is(.topbar, .filters, .replay-bar, .stats) {
+  --wobble: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  --control-font: var(--font-marker);
+  --control-radius: var(--wobble);
+  --control-border-width: 2px;
+  --field-bg: transparent;
+  --field-border: var(--ink-black);
+  /* Stats charts: drawn on a whiteboard panel in a marker frame, titles in marker, axes by hand */
+  --panel-bg: var(--board);
+  --panel-border: var(--ink-black);
+  --panel-border-width: 2px;
+  --panel-radius: 18px 6px 14px 8px / 8px 14px 6px 18px;
+  --title-font: var(--font-marker);
+  --chart-font: var(--font-hand);
+}
 :root[data-theme="whiteboard"] :is(.topbar, .filters, .replay-bar, .stats-bar) button {
   padding: 2px 14px;
-  font-family: var(--font-marker);
   font-size: 16px;
   color: var(--ink-black);
   background: transparent;
-  border: 2px solid currentColor;
-  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  border-color: currentColor;
 }
 :root[data-theme="whiteboard"] :is(.topbar, .filters, .replay-bar, .stats-bar) button:is(:hover, :focus-visible) {
   color: var(--ink-blue);
   background: color-mix(in srgb, var(--ink-blue) 6%, transparent);
   transform: rotate(-1deg);
 }
+:root[data-theme="whiteboard"] :is(.topbar, .filters, .stats-bar) :is(input:not([type="checkbox"]), select) { color: var(--ink-black); }
+:root[data-theme="whiteboard"] .filters :is(input, select).active { border-color: var(--ink-blue); color: var(--ink-blue); }
+:root[data-theme="whiteboard"] .stats { font-family: var(--font-hand); font-size: 16px; }
+:root[data-theme="whiteboard"] .stats-bar label { color: var(--ink-black); font-size: 15px; }
+:root[data-theme="whiteboard"] .stats-chart figcaption strong { font-weight: normal; font-size: 21px; color: var(--ink-black); margin-right: 4px; }
+:root[data-theme="whiteboard"] .stats-chart figcaption { font-size: 17px; }
+:root[data-theme="whiteboard"] .chart text { font-size: 14px; }
 :root[data-theme="whiteboard"] .replay-bar button.primary { color: var(--ink-blue); }

@@ -205,8 +205,9 @@ wip:
 
 - Every color, font, radius, border and shadow is a CSS custom property on `:root`. No hard-coded colors in components.
 - A theme = one CSS file, activated by `<html data-theme="…">`. Themes may override any rule, not just variables (so a hand-drawn theme can change fonts, borders, rotation, filters).
+- **Control and panel tokens.** Buttons, dropdowns and fields, and the Stats chart panels, read `--control-font`, `--control-radius`, `--control-border-width`, `--field-bg`, `--field-border`, `--panel-bg`, `--panel-border`, `--panel-border-width`, `--panel-radius`, `--title-font` and `--chart-font` (defaults in `style.css`). A theme restyles them by setting tokens rather than repeating rules, and may set them on part of the page only (custom properties inherit).
 - Ships **light**, **dark** and **whiteboard**. Default follows the OS (`prefers-color-scheme`, light or dark). Header dropdown: System, Light, Dark, Whiteboard; a manual choice is saved in `localStorage`.
-- **Whiteboard** (`themes/whiteboard.css`, CSS only): an aluminium-framed whiteboard with a marker tray, column headers and dividers drawn in marker, cards as slightly tilted sticky notes whose color is the type color (no type = canary yellow), type underlined and tags written as `#tag`. Fonts: Permanent Marker (headings, Apache 2.0) and Covered By Your Grace (notes, OFL), bundled in `public/fonts/` with their licences and served by Markanban, so nothing is fetched from the internet; OS handwriting fonts are the fallback. The card dialog keeps the normal light look.
+- **Whiteboard** (`themes/whiteboard.css`, CSS only): an aluminium-framed whiteboard with a marker tray, column headers and dividers drawn in marker, cards as slightly tilted sticky notes whose color is the type color (no type = canary yellow), type underlined and tags written as `#tag`. Fonts: Permanent Marker (headings, Apache 2.0) and Covered By Your Grace (notes, OFL), bundled in `public/fonts/` with their licences and served by Markanban, so nothing is fetched from the internet; OS handwriting fonts are the fallback. Buttons, dropdowns and date fields on the board (header, filters, replay bar, Stats) are written in marker in a wobbly drawn outline, and the Stats charts sit on whiteboard panels in a drawn frame, with marker titles and handwritten axis labels: all through the tokens above, set on those parts only, so the card dialog keeps the normal light look.
 
 ### Card order (priority)
 
@@ -493,7 +494,8 @@ A plan, not a task: build it when the user asks.
 - Board-level default theme in `.markanban.yml`
 - Replaying lane moves
 - Lane select in Stats
-- Whiteboard theme for the rest of the controls: dropdowns and date fields (filters, theme menu, Stats), and the Stats charts (marker titles, a drawn frame instead of white panels), like its hand-drawn buttons
+- Drop-in themes: the server lists `public/themes/*.css` and fills the theme menu from it (label from a comment in the file), so a new theme is one file
+- Themes in the board folder: a team's own theme CSS next to its cards
 
 ## Out of scope
 
