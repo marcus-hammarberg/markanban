@@ -445,14 +445,6 @@ A card's current type and tags are used on all its rows, as in Stats.
 
 **Output.** Rows sorted by `issue_key`, then `event_date`, so two exports of the same board are identical. `JSON.stringify(rows, null, 2)` and a newline; an empty board gives `[]`. The rows come from a pure `statsExport` in `src/stats.ts` (tested); `src/cli.ts` writes the file.
 
-## Import (Proposed)
-
-A plan, not a task: build it when the user asks.
-
-**Goal.** Create cards from a CSV or JSON export of another tool (Statsinator-style: one row per status transition with issue key, type, status, event date and created date), so an existing team's history shows up on the board, in Replay and in Stats. The imported history becomes ordinary card files with a `## Changelog`; nothing is kept outside the folder. Each card gets `created:` from the source's creation date (`issue_created`), so *Card created* works in Stats.
-
-Not designed yet. The "export to Statsinator" the user once asked for turned out to be the other direction, built as Stats export (above); its field mapping is the starting point here.
-
 ## Launcher (Proposed)
 
 A plan, not a task: build it when the user asks.
