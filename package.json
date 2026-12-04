@@ -2,6 +2,22 @@
   "name": "markanban",
   "version": "0.1.0",
   "description": "Kanban over a folder of markdown",
+  "keywords": [
+    "kanban",
+    "markdown",
+    "board",
+    "cli",
+    "local-first"
+  ],
+  "homepage": "https://github.com/marcus-hammarberg/markanban#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marcus-hammarberg/markanban.git"
+  },
+  "bugs": {
+    "url": "https://github.com/marcus-hammarberg/markanban/issues"
+  },
+  "author": "Marcus Hammarberg <marcus.hammarberg@umain.com>",
   "type": "module",
   "bin": {
     "markanban": "dist/cli.js"

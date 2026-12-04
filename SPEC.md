@@ -455,7 +455,7 @@ A plan, not a task: build it when the user asks.
 **Command.** `markanban [folder] --add-launcher` writes the launchers into the board folder and exits; it doesn't start the board. It is a flag rather than a subcommand because the folder is already the CLI's only plain argument.
 
 - It always writes both, because a shared folder is used from both macOS and Windows:
-  - `Open board.command` (macOS, executable): `cd "$(dirname "$0")" && npx github:marcus-hammarberg/markanban .`
+  - `Open board.command` (macOS, executable): `cd "$(dirname "$0")" && npx markanban@latest .`
   - `Open board.cmd` (Windows, CRLF): the same with `cd /d "%~dp0"`.
 - No Linux launcher; Linux users are comfortable in a terminal.
 - It never overwrites. An existing launcher is left alone and named in the output. It prints the files it wrote.
@@ -480,7 +480,7 @@ A plan, not a task: build it when the user asks.
 
 **Accepted**
 
-- Each launch runs `npx github:…`, so it needs the network and picks up updates.
+- Each launch runs `npx markanban@latest`, so it needs the network and picks up new releases.
 - Teammates need Node 22.18 or newer installed.
 
 ## Known edge cases

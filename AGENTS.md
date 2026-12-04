@@ -26,7 +26,7 @@ Markanban is kanban over a folder of markdown. `SPEC.md` is the source of truth 
 ## Gotchas
 
 - Source runs directly on Node ≥ 22.18 (type stripping): relative imports use the `.ts` extension, and only erasable TypeScript is allowed (no enums, namespaces or constructor parameter properties). `tsc` rewrites imports to `.js` for `dist/`.
-- `dist/` is not committed. The `prepare` script builds it, which is what makes `npx github:marcus-hammarberg/markanban` work.
+- `dist/` is not committed. The `prepare` script builds it, both for `npm publish` (the package on npm ships `dist/`) and for `npx github:marcus-hammarberg/markanban`.
 - `storage.write` replaces the file (temp + rename), which resets its birthtime and mode. Anything that depends on the old file's identity must be kept in the file's content (see `Change.created`).
 - `String.replace` with a string replacement expands `$&`/`$1`; pass a function when the text is user input.
 - `createServer` must close its folder watcher on `server.close()`, otherwise the test process never exits.

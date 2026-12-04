@@ -9,10 +9,12 @@ The folder is the database: cards, lanes, attachments, settings and history are 
 You need [Node.js](https://nodejs.org) 22.18 or newer.
 
 ```sh
-npx github:marcus-hammarberg/markanban ./my-board
+npx markanban ./my-board
 ```
 
-This opens the board in your browser at <http://localhost:4242>. The folder is created if it doesn't exist yet; leave it out to use the current one. The first run takes a little longer while it downloads and builds.
+This opens the board in your browser at <http://localhost:4242>. The folder is created if it doesn't exist yet; leave it out to use the current one. The first run takes a little longer while it downloads.
+
+To try the latest unreleased version straight from GitHub (it builds on the first run): `npx github:marcus-hammarberg/markanban ./my-board`.
 
 | Option | What it does |
 | --- | --- |
@@ -142,7 +144,7 @@ The card view shows comments and history separately from the card's text. Change
 To look at the board's flow in Statsinator, export its history and import the file there:
 
 ```sh
-npx github:marcus-hammarberg/markanban ./my-board --export stats.json
+npx markanban ./my-board --export stats.json
 ```
 
 This writes one row per status change for every card, archived ones too, then exits without starting the board. A card is identified by its file name without `.md` (`frontend/fix-login` in a lane); its type and tags come along as `issue_type` and `labels`. Only moves recorded in the history are exported, so a card that was never moved on the board is left out (the export says how many). Filtering by type or date happens in Statsinator.
