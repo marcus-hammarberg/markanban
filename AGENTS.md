@@ -18,7 +18,7 @@ Markanban is kanban over a folder of markdown. `SPEC.md` is the source of truth 
 
 - New features are designed into `SPEC.md` first. A "Proposed" section is a plan, not a task: build it only when the user asks.
 - Test-first for logic in `src/` (`node:test`, `npm test`; one file: `node --test src/card.test.ts`). Every rule that can lose or corrupt user data gets a test.
-- Trunk-based: changes are committed straight to `main`. `npm run check` (lint, type check of `src/` including tests via `tsconfig.check.json`, tests) must pass before pushing; the pre-push hook in `.githooks/` runs it (enable once per clone: `git config core.hooksPath .githooks`). The Check workflow runs it again on every push to `main` on Linux, macOS and Windows, Node 22.18 and 24, then smoke-tests the built `dist/` (what `npx` runs). Dependabot proposes weekly npm and action updates.
+- Trunk-based: changes are committed straight to `main`. `npm run check` (lint, type check of `src/` including tests via `tsconfig.check.json`, tests) must pass before pushing; the pre-push hook in `.githooks/` runs it, and the pre-commit hook there bumps the patch version on every commit to `main` (enable both once per clone: `git config core.hooksPath .githooks`). The Check workflow runs it again on every push to `main` on Linux, macOS and Windows, Node 22.18 and 24, then smoke-tests the built `dist/` (what `npx` runs). Dependabot proposes weekly npm and action updates.
 - `npm run lint` is part of that: Biome for `src/` and `public/` (lint only, the formatter is off), markdownlint for the repo's `.md` files, and fallow for unused code (files, exports, dependencies) and duplication (config in `biome.json`, `.markdownlint-cli2.jsonc` and `.fallowrc.jsonc`). Export only what another module imports. `npx fallow health` reports complexity hotspots; it is advice, not a gate. Fix findings; silence one only with a `biome-ignore` comment that says why.
 - Check UI changes in a real browser against a scratch board folder, both light and dark theme. Leave the user's own board files as you found them.
 - Commit only when the user asks.
@@ -27,6 +27,7 @@ Markanban is kanban over a folder of markdown. `SPEC.md` is the source of truth 
 
 - Source runs directly on Node ≥ 22.18 (type stripping): relative imports use the `.ts` extension, and only erasable TypeScript is allowed (no enums, namespaces or constructor parameter properties). `tsc` rewrites imports to `.js` for `dist/`.
 - `dist/` is not committed. The `prepare` script builds it, both for `npm publish` (the package on npm ships `dist/`) and for `npx github:marcus-hammarberg/markanban`.
+- Versions: every commit on `main` bumps the patch version (pre-commit hook). For a minor or major release, run `npm version minor --no-git-tag-version` before committing and the hook leaves it. Releasing is a manual `npm publish` (`prepublishOnly` runs `npm run check` first); tag the published commit with `git tag v<version>`.
 - `storage.write` replaces the file (temp + rename), which resets its birthtime and mode. Anything that depends on the old file's identity must be kept in the file's content (see `Change.created`).
 - `String.replace` with a string replacement expands `$&`/`$1`; pass a function when the text is user input.
 - `createServer` must close its folder watcher on `server.close()`, otherwise the test process never exits.

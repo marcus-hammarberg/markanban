@@ -1,0 +1,25 @@
+#!/bin/sh
+# Every commit on main bumps the patch version, so each commit is a distinct version.
+# Bump minor/major yourself first (npm version minor --no-git-tag-version) and this hook leaves it alone.
+# Enable once per clone: git config core.hooksPath .githooks   (skip: git commit --no-verify)
+[ "$(git branch --show-current)" = main ] || exit 0
+
+# ponytail: amend is detected from the parent git process's arguments; where ps can't
+# tell (Git Bash on Windows), an amend bumps once more. Fix the version by hand there.
+case "$(ps -o args= -p "$PPID" 2>/dev/null)" in *--amend*) exit 0 ;; esac
+
+# `git commit -- <paths>` commits from a temporary index; bumping there leaves the real index stale.
+case "$GIT_INDEX_FILE" in *next-index-*)
+  echo "pre-commit: version not bumped for a commit with paths; stage files and commit without paths." >&2
+  exit 0 ;;
+esac
+
+version() { git show "$1" 2>/dev/null | node -p "JSON.parse(require('fs').readFileSync(0)).version"; }
+[ "$(version :package.json)" = "$(version HEAD:package.json)" ] || exit 0 # already bumped in this commit
+
+if ! git diff --quiet -- package.json package-lock.json; then
+  echo "pre-commit: package.json or package-lock.json has unstaged changes; version not bumped." >&2
+  exit 0
+fi
+
+npm version patch --no-git-tag-version >/dev/null && git add package.json package-lock.json

@@ -1,6 +1,6 @@
 {
   "name": "markanban",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Kanban over a folder of markdown",
   "keywords": [
     "kanban",
@@ -32,6 +32,7 @@
   "scripts": {
     "build": "tsc",
     "prepare": "tsc",
+    "prepublishOnly": "npm run check",
     "test": "node --test \"src/**/*.test.ts\"",
     "lint": "biome lint && markdownlint-cli2 && fallow dead-code && fallow dupes --fail-on-issues",
     "check": "npm run lint && tsc -p tsconfig.check.json && npm test",
