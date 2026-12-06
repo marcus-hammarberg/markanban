@@ -1,6 +1,6 @@
 # Markanban
 
-Kanban over a folder of markdown. Point it at a folder and you're done: every `.md` file is a card, and the board is built from what's in them. No database, no account, no setup.
+Turn a folder of markdown files into a live kanban board. Each file is a card, and every change is saved back to the file. Point it at a folder and you're done: the board is built from what's in the files. No database, no account, no setup.
 
 The folder is the database: cards, lanes, attachments, settings and history are all plain files in it, so copying the folder copies the whole board. Your cards stay plain markdown files. Edit them in the board, in your editor, or both at the same time; the board updates live.
 
