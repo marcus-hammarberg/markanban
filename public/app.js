@@ -41,7 +41,7 @@ async function api(method, url, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `${res.status} ${res.statusText}`), { status: res.status, data });
   return data;
 }
 
@@ -108,8 +108,7 @@ function matches(card) {
 }
 
 // Rebuild options from the current cards, keeping the selection.
-function fillSelect(el, label, values, hasEmpty) {
-  const selected = el.value;
+function fillSelect(el, label, values, hasEmpty, selected = el.value) {
   const sorted = [...new Set(values)].sort((a, b) => a.localeCompare(b));
   el.replaceChildren(
     h('option', { value: '' }, `All ${label}`),
@@ -146,6 +145,7 @@ async function load() {
     // Files dropped into the card's folder by hand show up in the open dialog too (fields are left alone).
     const open = current && board.cards.find((c) => c.name === current.name);
     if (open) { current.attachments = open.attachments; renderAttachments(current); }
+    if (open && open.bodyVersion !== current.bodyVersion) bodyChanged(open);
     if (!hashSynced) { hashSynced = true; syncStats(); syncFromHash(); }
     if (statsOpen) loadStats();
   } catch (e) {
@@ -504,6 +504,7 @@ function showCard(card) {
   form.assignee.value = card.assignee ?? '';
   form.tags.value = card.tags.join(', ');
   form.body.value = card.body.trimEnd();
+  showConflict(null);
   form.querySelectorAll('input, textarea').forEach((el) => { el.disabled = !!card.error; });
   $('#extra').replaceChildren(...Object.entries(card.extra).map(([k, v]) => h('span', { class: 'chip extra', title: 'Edit in the file' }, `${k}: ${v}`)));
   $('#attachments-section').open = $('#comments-section').open = $('#history-section').open = false; // collapsed by default
@@ -622,13 +623,49 @@ form.addEventListener('submit', (e) => {
   const { fields, body } = changes();
   if (!Object.keys(fields).length && body === undefined) return;
   const card = current;
-  // The form closes on submit; if the save fails, bring it back with what the user typed.
-  act(() => api('PATCH', `/api/cards/${encodeURIComponent(card.name)}`, { fields, body })).then((ok) => {
-    if (ok) return;
+  let theirs = null;
+  // bodyVersion: the body this edit started from; the server refuses (409) if the folder's body changed since.
+  const save = async () => {
+    try {
+      await api('PATCH', `/api/cards/${encodeURIComponent(card.name)}`, { fields, body, bodyVersion: body === undefined ? undefined : card.bodyVersion });
+    } catch (err) {
+      if (err.status !== 409) throw err;
+      theirs = err.data.current;
+    }
+  };
+  // The form closes on submit; if the save fails or conflicts, bring it back with what the user typed.
+  act(save).then((ok) => {
+    if (ok && !theirs) return;
     current = card;
     history.replaceState(null, '', cardHash(card.name));
     dialog.showModal();
+    if (theirs) showConflict(theirs);
   });
+});
+
+// --- body changed in the folder while the dialog is open -----------------------
+
+let conflict = null; // { body, bodyVersion } of the card in the folder
+function showConflict(theirs) {
+  conflict = theirs;
+  $('#conflict').hidden = !theirs;
+  $('#conflict-theirs').textContent = theirs ? theirs.body.trimEnd() : '';
+}
+
+// Live update for the open card: an untouched body just follows the folder; an edited one gets the warning.
+function bodyChanged(open) {
+  if (form.body.value.trimEnd() !== current.body.trimEnd()) return showConflict(open);
+  form.body.value = open.body.trimEnd();
+  Object.assign(current, { body: open.body, bodyVersion: open.bodyVersion });
+}
+
+$('#conflict-reload').addEventListener('click', () => {
+  const fresh = board.cards.find((c) => c.name === current?.name);
+  if (fresh) showCard(fresh);
+});
+$('#conflict-keep').addEventListener('click', () => {
+  current.bodyVersion = conflict.bodyVersion; // saving on top of their version, knowingly
+  form.requestSubmit(form.querySelector('button[value="save"]'));
 });
 
 $('#archive').addEventListener('click', () => {
@@ -841,17 +878,19 @@ function renderStats() {
   statsEls.end.replaceChildren(...options());
   statsEls.start.value = r.fromCreated ? CREATED : r.start ?? '';
   statsEls.end.value = r.end ?? '';
-  statsEls.type.value = statsPrefs.type ?? '';
-  fillSelect(statsEls.type, 'types', board.cards.flatMap((c) => c.type ?? []), board.cards.some((c) => !c.type));
+  // The remembered type is passed in: on first open the select has no options yet, so setting its value would do nothing.
+  fillSelect(statsEls.type, 'types', board.cards.flatMap((c) => c.type ?? []), board.cards.some((c) => !c.type), statsPrefs.type ?? '');
   for (const radio of statsEls.per.querySelectorAll('input')) radio.checked = radio.value === r.per;
   statsEls.from.value = r.from;
   statsEls.to.value = r.to;
+  statsEls.from.max = statsEls.to.max = new Date().toLocaleDateString('sv'); // today, YYYY-MM-DD: the server caps there too
   const warnings = [...(board.warnings ?? []), ...r.warnings];
   $('#warnings').replaceChildren(...warnings.map((w) => h('div', {}, `⚠️ ${w}`)));
   $('#warnings').hidden = !warnings.length;
   const notes = [
     r.excluded > 0 && `${r.excluded} finished card(s) have no logged move into the end column, so lead time and throughput leave them out.`,
     r.noCreated > 0 && `${r.noCreated} finished card(s) have no creation time (no card: created line or created field), so lead time leaves them out; throughput still counts them.`,
+    r.reopened > 0 && `${r.reopened} card(s) finished in this range and have since been reopened, so they aren't counted until they finish again.`,
   ].filter(Boolean);
   $('#stats-excluded').hidden = !notes.length;
   $('#stats-excluded').textContent = notes.join(' ');

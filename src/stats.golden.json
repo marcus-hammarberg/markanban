@@ -1,0 +1,1555 @@
+{
+  "tz": "Europe/Stockholm",
+  "now": "2026-12-01T12:00:00Z",
+  "columns": [
+    "todo",
+    "doing",
+    "review",
+    "done"
+  ],
+  "noStatusColumn": "No status",
+  "cards": [
+    {
+      "name": "a-plain.md",
+      "heading": "Plain flow",
+      "type": "bug",
+      "tags": [
+        "ui",
+        "auth"
+      ],
+      "status": "done",
+      "archived": null,
+      "created": "2026-11-02T08:00:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-02T08:00:00Z marcus card: created",
+        "2026-11-03T08:00:00Z marcus status: todo → doing",
+        "2026-11-04T08:00:00Z marcus status: doing → review",
+        "2026-11-05T20:00:00Z marcus status: review → done"
+      ],
+      "note": "Plain todo→doing→review→done. doing→done 60h = 2.5 d; created→done 84h = 3.5 d; doing→review 24h = 1.0 d."
+    },
+    {
+      "name": "b-skip-start.md",
+      "heading": "Skips doing",
+      "type": "feature",
+      "tags": [],
+      "status": "done",
+      "archived": null,
+      "created": "2026-11-01T09:00:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-05T09:00:00Z marcus card: created",
+        "2026-11-06T09:00:00Z marcus status: todo → review",
+        "2026-11-10T09:00:00Z marcus status: review → done"
+      ],
+      "note": "Skips the start column (todo→review counts as started). Hand-edited created field (Nov 1) EARLIER than the card: created line (Nov 5): the line wins for Card created (5.0 d, not 9.0). For end=review it starts and finishes at the same instant: 0.0 d."
+    },
+    {
+      "name": "c-skip-end.md",
+      "heading": "Skips review",
+      "type": "bug",
+      "tags": [],
+      "status": "done",
+      "archived": null,
+      "created": "2026-11-09T10:00:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-09T10:00:00Z marcus card: created",
+        "2026-11-10T10:00:00Z marcus status: todo → doing",
+        "2026-11-11T10:00:00Z marcus status: doing → done"
+      ],
+      "note": "With end=review it skips straight to a column after the end (done) and still finishes: 1.0 d."
+    },
+    {
+      "name": "d-made-in-doing.md",
+      "heading": "Made in doing",
+      "type": "feature",
+      "tags": [],
+      "status": "done",
+      "archived": null,
+      "created": "2026-11-12T08:00:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-12T08:00:00Z marcus card: created",
+        "2026-11-13T20:00:00Z marcus status: doing → done"
+      ],
+      "note": "Made straight into doing (card: created + first change's from = doing): the created line is the logged start. 36h = 1.5 d."
+    },
+    {
+      "name": "e-rework.md",
+      "heading": "Rework",
+      "type": "bug",
+      "tags": [
+        "backend"
+      ],
+      "status": "done",
+      "archived": null,
+      "created": "2026-11-02T00:00:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-02T00:00:00Z marcus card: created",
+        "2026-11-02T12:00:00Z marcus status: todo → doing",
+        "2026-11-04T12:00:00Z marcus status: doing → done",
+        "2026-11-16T12:00:00Z marcus status: done → doing",
+        "2026-11-18T12:00:00Z marcus status: doing → done"
+      ],
+      "note": "Rework: finished Nov 4, reopened Nov 16, finished again Nov 18. First start → last finish = 16.0 d (doing→done), 16.5 d (created→done); counted once, in the week of Nov 16."
+    },
+    {
+      "name": "f-reopened.md",
+      "heading": "Reopened, still open",
+      "type": "feature",
+      "tags": [],
+      "status": "review",
+      "archived": null,
+      "created": "2026-11-03T09:00:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-03T09:00:00Z marcus card: created",
+        "2026-11-04T12:00:00Z marcus status: todo → doing",
+        "2026-11-06T12:00:00Z marcus status: doing → done",
+        "2026-11-30T09:00:00Z marcus status: done → review"
+      ],
+      "note": "Finished Nov 6, moved back to review Nov 30 and still there: unfinished for end=done (even for ranges ending before Nov 30, see ambiguities). For end=review the move done→review stays inside the finished range, so it stays finished at Nov 6: 2.0 d."
+    },
+    {
+      "name": "g-hand-made.md",
+      "heading": "Hand-made in done",
+      "type": null,
+      "tags": [],
+      "status": "done",
+      "archived": null,
+      "created": "2026-11-10T08:00:00Z",
+      "birthtime": false,
+      "history": [],
+      "note": "No changelog at all, status done: no logged move, so excluded from lead time and throughput and counted in 'excluded'. Still in WIP (done) from its created time. Gives no export rows."
+    },
+    {
+      "name": "h-moved-outside.md",
+      "heading": "Moved to done outside the UI",
+      "type": "bug",
+      "tags": [],
+      "status": "done",
+      "archived": null,
+      "created": "2026-11-16T08:00:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-16T08:00:00Z marcus card: created",
+        "2026-11-17T08:00:00Z marcus status: todo → doing"
+      ],
+      "note": "Logged start, but the move to done was a hand edit: excluded (counted) for end=done and end=review. In WIP it stays in doing until the unlogged jump to done at the end of the timeline (now)."
+    },
+    {
+      "name": "i-birthtime.md",
+      "heading": "Birthtime only",
+      "type": null,
+      "tags": [],
+      "status": "done",
+      "archived": null,
+      "created": "2026-11-09T08:00:00Z",
+      "birthtime": true,
+      "history": [
+        "2026-11-10T08:00:00Z marcus status: todo → doing",
+        "2026-11-12T08:00:00Z marcus status: doing → done"
+      ],
+      "note": "No created field, no card: created line; only the file birthtime. Normal for doing→done (2.0 d). For Card created: no creation time, left out of lead time and counted in noCreated, still in throughput."
+    },
+    {
+      "name": "j-late-created.md",
+      "heading": "Hand-edited created",
+      "type": "feature",
+      "tags": [],
+      "status": "done",
+      "archived": null,
+      "created": "2026-11-20T11:30:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-18T11:30:00Z marcus status: todo → doing",
+        "2026-11-20T23:30:00Z marcus status: doing → done"
+      ],
+      "note": "created field (Nov 20 11:30) is LATER than the first logged move (Nov 18 11:30): Card created uses the earliest, 2.5 d, never negative. Finish Fri 23:30Z = Sat Nov 21 00:30 local (day bucket Nov 21, not Nov 20)."
+    },
+    {
+      "name": "k-sunday-night.md",
+      "heading": "Finished Sunday night UTC",
+      "type": null,
+      "tags": [],
+      "status": "done",
+      "archived": null,
+      "created": "2026-11-19T11:30:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-19T11:30:00Z marcus card: created",
+        "2026-11-20T11:30:00Z marcus status: todo → doing",
+        "2026-11-22T23:30:00Z marcus status: doing → done"
+      ],
+      "note": "Finish Sun Nov 22 23:30Z = Mon Nov 23 00:30 Stockholm: belongs to the week of Nov 23, not Nov 16. Also skips review (end=review finishes at the done move)."
+    },
+    {
+      "name": "l-range-edge.md",
+      "heading": "Finished just past the range",
+      "type": "bug",
+      "tags": [],
+      "status": "done",
+      "archived": null,
+      "created": "2026-11-25T08:00:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-25T08:00:00Z marcus card: created",
+        "2026-11-26T11:30:00Z marcus status: todo → doing",
+        "2026-11-29T23:30:00Z marcus status: doing → done"
+      ],
+      "note": "Finish Sun Nov 29 23:30Z = Mon Nov 30 00:30 local: outside a range ending 2026-11-29, inside one ending later. 84h = 3.5 d. WIP: doing at end of Nov 29 local (23:00Z), done at end of Nov 30."
+    },
+    {
+      "name": "m-dst-start.md",
+      "heading": "Started on DST night",
+      "type": "feature",
+      "tags": [],
+      "status": "done",
+      "archived": null,
+      "created": "2026-10-20T10:30:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-10-20T10:30:00Z marcus card: created",
+        "2026-10-24T22:30:00Z marcus status: todo → doing",
+        "2026-11-01T22:30:00Z marcus status: doing → done"
+      ],
+      "note": "Earliest event of the board. todo→doing at Oct 24 22:30Z = Sun Oct 25 00:30 CEST (UTC+2), so local day Oct 25. Finish Sun Nov 1 23:30 CET: just before a range starting Nov 2. Lead time is elapsed time: 8×24h = 8.0 d (wall clock would say 7d23h)."
+    },
+    {
+      "name": "n-dst-rounding.md",
+      "heading": "DST and rounding",
+      "type": "bug",
+      "tags": [],
+      "status": "done",
+      "archived": null,
+      "created": "2026-10-22T10:30:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-10-22T10:30:00Z marcus card: created",
+        "2026-10-25T22:30:00Z marcus status: todo → doing",
+        "2026-10-27T10:00:00Z marcus status: doing → review",
+        "2026-11-03T10:30:00Z marcus status: review → done"
+      ],
+      "note": "todo→doing at Oct 25 22:30Z = Oct 25 23:30 CET (after DST ended): local day Oct 25. doing→review = 35.5h = 1.4792 d → 1.5 (the deliberate rounding case). doing→done 8.5 d, created→done 12.0 d."
+    },
+    {
+      "name": "o-archived.md",
+      "heading": "Archived while in doing",
+      "type": null,
+      "tags": [],
+      "status": "doing",
+      "archived": "2026-11-26T10:00:00Z",
+      "created": "2026-11-23T08:00:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-23T08:00:00Z marcus card: created",
+        "2026-11-24T08:00:00Z marcus status: todo → doing",
+        "2026-11-26T10:00:00Z marcus archived: (none) → 2026-11-26T10:00:00Z"
+      ],
+      "note": "Archived in doing on Nov 26: in WIP doing on Nov 24–25, gone from Nov 26. Never finishes for end=done/review. Archive line gives no export row."
+    },
+    {
+      "name": "p-twice-a-day.md",
+      "heading": "Two moves in one day",
+      "type": "feature",
+      "tags": [],
+      "status": "done",
+      "archived": null,
+      "created": "2026-11-24T09:00:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-24T09:00:00Z marcus card: created",
+        "2026-11-25T09:00:00Z marcus status: todo → doing",
+        "2026-11-25T21:00:00Z marcus status: doing → review",
+        "2026-11-27T09:00:00Z marcus status: review → done"
+      ],
+      "note": "todo→doing→review on Nov 25 (21:00Z = 22:00 local): end of Nov 25 counts it only in review. doing→done 2.0 d, doing→review 0.5 d, created→done 3.0 d."
+    },
+    {
+      "name": "q-no-status.md",
+      "heading": "Started without status",
+      "type": null,
+      "tags": [],
+      "status": "todo",
+      "archived": null,
+      "created": "2026-11-30T08:00:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-30T08:00:00Z marcus card: created",
+        "2026-11-30T09:00:00Z marcus status: (none) → todo"
+      ],
+      "note": "Made with no status: export rows use the no-status label ('No status'). Never in a 'No status' column at any end of day (moved to todo within the hour)."
+    },
+    {
+      "name": "r-in-progress.md",
+      "heading": "Still in progress",
+      "type": "feature",
+      "tags": [],
+      "status": "doing",
+      "archived": null,
+      "created": "2026-11-27T08:00:00Z",
+      "birthtime": false,
+      "history": [
+        "2026-11-27T08:00:00Z marcus card: created",
+        "2026-11-28T08:00:00Z marcus status: todo → doing"
+      ],
+      "note": "Active card in doing, so doing is a current column. Unfinished; WIP only."
+    }
+  ],
+  "cases": [
+    {
+      "title": "A: doing→done, full weeks, N=10",
+      "query": {
+        "start": "doing",
+        "end": "done",
+        "from": "2026-11-02",
+        "to": "2026-11-29",
+        "per": "week"
+      },
+      "expected": {
+        "leadTime": [
+          {
+            "name": "n-dst-rounding.md",
+            "days": 8.5
+          },
+          {
+            "name": "a-plain.md",
+            "days": 2.5
+          },
+          {
+            "name": "b-skip-start.md",
+            "days": 4.0
+          },
+          {
+            "name": "c-skip-end.md",
+            "days": 1.0
+          },
+          {
+            "name": "i-birthtime.md",
+            "days": 2.0
+          },
+          {
+            "name": "d-made-in-doing.md",
+            "days": 1.5
+          },
+          {
+            "name": "e-rework.md",
+            "days": 16.0
+          },
+          {
+            "name": "j-late-created.md",
+            "days": 2.5
+          },
+          {
+            "name": "k-sunday-night.md",
+            "days": 2.5
+          },
+          {
+            "name": "p-twice-a-day.md",
+            "days": 2.0
+          }
+        ],
+        "p50": 2.5,
+        "p85": 8.5,
+        "throughput": [
+          {
+            "period": "2026-11-02",
+            "count": 2,
+            "partial": false
+          },
+          {
+            "period": "2026-11-09",
+            "count": 4,
+            "partial": false
+          },
+          {
+            "period": "2026-11-16",
+            "count": 2,
+            "partial": false
+          },
+          {
+            "period": "2026-11-23",
+            "count": 2,
+            "partial": false
+          }
+        ],
+        "excluded": 2,
+        "noCreated": 0,
+        "warnings": 0,
+        "reopened": 1
+      },
+      "why": "Range Mon Nov 2 00:00 – Sun Nov 29 24:00 Stockholm (CET, UTC+1) = Nov 1 23:00Z – Nov 29 23:00Z. Start = first entry into doing/review/done, finish = last entry into done. n: Oct 25 22:30Z → Nov 3 10:30Z = 8d12h = 8.5. a: Nov 3 08:00 → Nov 5 20:00 = 60h = 2.5. b: starts by skipping into review Nov 6 09:00 → Nov 10 09:00 = 4.0. c: Nov 10 10:00 → Nov 11 10:00 = 1.0. i: Nov 10 08:00 → Nov 12 08:00 = 2.0 (birthtime irrelevant here). d: made in doing at its created line Nov 12 08:00 → Nov 13 20:00 = 1.5. e (rework): first start Nov 2 12:00 → last finish Nov 18 12:00 = 16.0, once. j: Nov 18 11:30 → Nov 20 23:30 = 60h = 2.5. k: Nov 20 11:30 → Nov 22 23:30 = 2.5. p: Nov 25 09:00 → Nov 27 09:00 = 2.0. Out: l finishes Nov 30 00:30 local (after range); m finishes Nov 1 23:30 local (before range); f was moved back to review (unfinished); o archived in doing; q, r never reach done. Excluded (in done, no logged move into done): g, h = 2. N=10, sorted: 1.0,1.5,2.0,2.0,2.5,2.5,2.5,4.0,8.5,16.0. p50 = sorted[floor(10×0.5)=5] = 2.5 (N×p integer). p85 = sorted[floor(8.5)=8] = 8.5 (N×p not integer). Weeks by LOCAL finish day: Nov 2–8: n (Tue 3), a (Thu 5) = 2. Nov 9–15: b (10), c (11), i (12), d (13, 21:00 local) = 4. Nov 16–22: e (18), j (Sat 21 00:30 local) = 2. Nov 23–29: k (Mon 23 00:30 local — UTC would put it in the previous week), p (27) = 2. All four weeks lie wholly inside the range: not partial. Reopened: f-reopened finished (doing → done) 2026-11-06 13:00 local, inside 11-02..11-29, and is now in review, before done: 1 reopened."
+    },
+    {
+      "title": "B: Card created→done, noCreated, earliest-wins, N=9",
+      "query": {
+        "fromCreated": true,
+        "end": "done",
+        "from": "2026-11-02",
+        "to": "2026-11-29",
+        "per": "week"
+      },
+      "expected": {
+        "leadTime": [
+          {
+            "name": "n-dst-rounding.md",
+            "days": 12.0
+          },
+          {
+            "name": "a-plain.md",
+            "days": 3.5
+          },
+          {
+            "name": "b-skip-start.md",
+            "days": 5.0
+          },
+          {
+            "name": "c-skip-end.md",
+            "days": 2.0
+          },
+          {
+            "name": "d-made-in-doing.md",
+            "days": 1.5
+          },
+          {
+            "name": "e-rework.md",
+            "days": 16.5
+          },
+          {
+            "name": "j-late-created.md",
+            "days": 2.5
+          },
+          {
+            "name": "k-sunday-night.md",
+            "days": 3.5
+          },
+          {
+            "name": "p-twice-a-day.md",
+            "days": 3.0
+          }
+        ],
+        "p50": 3.5,
+        "p85": 12.0,
+        "throughput": [
+          {
+            "period": "2026-11-02",
+            "count": 2,
+            "partial": false
+          },
+          {
+            "period": "2026-11-09",
+            "count": 4,
+            "partial": false
+          },
+          {
+            "period": "2026-11-16",
+            "count": 2,
+            "partial": false
+          },
+          {
+            "period": "2026-11-23",
+            "count": 2,
+            "partial": false
+          }
+        ],
+        "excluded": 2,
+        "noCreated": 1,
+        "warnings": 0,
+        "reopened": 1
+      },
+      "why": "Same finishes as case A. Start = card: created line, else created field, never birthtime; earliest logged move if sooner. n: line Oct 22 10:30 → Nov 3 10:30 = 12.0 (spans DST end; elapsed time). a: Nov 2 08:00 → Nov 5 20:00 = 84h = 3.5. b: LINE Nov 5 09:00 (the hand-edited field Nov 1 is ignored because a line exists) → Nov 10 09:00 = 5.0. c: Nov 9 10:00 → Nov 11 10:00 = 2.0. d: Nov 12 08:00 → Nov 13 20:00 = 1.5. e: Nov 2 00:00 → Nov 18 12:00 = 16.5. j: no line; field Nov 20 11:30 is later than its first logged move Nov 18 11:30, earliest wins → Nov 20 23:30 = 2.5 (with the field it would be 0.5). k: Nov 19 11:30 → Nov 22 23:30 = 3.5. p: Nov 24 09:00 → Nov 27 09:00 = 3.0. i has neither line nor field (birthtime only): left out of lead time, noCreated = 1, but still in throughput (week Nov 9). Excluded g, h = 2. N=9 sorted: 1.5,2.0,2.5,3.0,3.5,3.5,5.0,12.0,16.5. p50 = sorted[floor(4.5)=4] = 3.5; p85 = sorted[floor(7.65)=7] = 12.0. Throughput depends on the end column only: identical to case A, 2,4,2,2. Reopened: Same end column and range as A: f-reopened counts, 1 reopened."
+    },
+    {
+      "title": "C: type=bug, N=4 (no percentiles)",
+      "query": {
+        "start": "doing",
+        "end": "done",
+        "from": "2026-11-02",
+        "to": "2026-11-29",
+        "per": "week",
+        "type": "bug"
+      },
+      "expected": {
+        "leadTime": [
+          {
+            "name": "n-dst-rounding.md",
+            "days": 8.5
+          },
+          {
+            "name": "a-plain.md",
+            "days": 2.5
+          },
+          {
+            "name": "c-skip-end.md",
+            "days": 1.0
+          },
+          {
+            "name": "e-rework.md",
+            "days": 16.0
+          }
+        ],
+        "p50": null,
+        "p85": null,
+        "throughput": [
+          {
+            "period": "2026-11-02",
+            "count": 2,
+            "partial": false
+          },
+          {
+            "period": "2026-11-09",
+            "count": 1,
+            "partial": false
+          },
+          {
+            "period": "2026-11-16",
+            "count": 1,
+            "partial": false
+          },
+          {
+            "period": "2026-11-23",
+            "count": 0,
+            "partial": false
+          }
+        ],
+        "excluded": 1,
+        "noCreated": 0,
+        "warnings": 0,
+        "reopened": 0
+      },
+      "why": "Bug cards: a, c, e, h, l, n. From case A: n 8.5 (Nov 3), a 2.5 (Nov 5), c 1.0 (Nov 11), e 16.0 (Nov 18). l finishes Nov 30 local (out). h is excluded (1). N=4 < 5: no p50/p85 (null). Weeks: Nov 2: n, a = 2; Nov 9: c = 1; Nov 16: e = 1; Nov 23: 0. Reopened: f-reopened is a feature, the filter is bug: 0 reopened."
+    },
+    {
+      "title": "D: doing→review (end not last), month buckets, rounding, N=13",
+      "query": {
+        "start": "doing",
+        "end": "review",
+        "from": "2026-10-15",
+        "to": "2026-12-01",
+        "per": "month"
+      },
+      "expected": {
+        "leadTime": [
+          {
+            "name": "n-dst-rounding.md",
+            "days": 1.5
+          },
+          {
+            "name": "m-dst-start.md",
+            "days": 8.0
+          },
+          {
+            "name": "a-plain.md",
+            "days": 1.0
+          },
+          {
+            "name": "b-skip-start.md",
+            "days": 0.0
+          },
+          {
+            "name": "f-reopened.md",
+            "days": 2.0
+          },
+          {
+            "name": "c-skip-end.md",
+            "days": 1.0
+          },
+          {
+            "name": "i-birthtime.md",
+            "days": 2.0
+          },
+          {
+            "name": "d-made-in-doing.md",
+            "days": 1.5
+          },
+          {
+            "name": "e-rework.md",
+            "days": 16.0
+          },
+          {
+            "name": "j-late-created.md",
+            "days": 2.5
+          },
+          {
+            "name": "k-sunday-night.md",
+            "days": 2.5
+          },
+          {
+            "name": "p-twice-a-day.md",
+            "days": 0.5
+          },
+          {
+            "name": "l-range-edge.md",
+            "days": 3.5
+          }
+        ],
+        "p50": 2.0,
+        "p85": 8.0,
+        "throughput": [
+          {
+            "period": "2026-10-01",
+            "count": 1,
+            "partial": true
+          },
+          {
+            "period": "2026-11-01",
+            "count": 12,
+            "partial": false
+          },
+          {
+            "period": "2026-12-01",
+            "count": 0,
+            "partial": true
+          }
+        ],
+        "excluded": 2,
+        "noCreated": 0,
+        "warnings": 0,
+        "reopened": 0
+      },
+      "why": "Finished = first entry into review OR done (last such entry for rework). n: Oct 25 22:30 → review Oct 27 10:00 = 35.5h = 1.47917 d, shown 1.5 — the DELIBERATE ROUNDING CASE (the true value is used for sorting). m: Oct 24 22:30 → done Nov 1 22:30 = 8.0 (skips review). a: Nov 3 08:00 → review Nov 4 08:00 = 1.0. b: todo→review Nov 6 09:00 starts and finishes at once = 0.0. f: Nov 4 12:00 → done Nov 6 12:00 = 2.0; its later done→review (Nov 30) stays in the finished range, so still finished at Nov 6. c: Nov 10 10:00 → done Nov 11 10:00 = 1.0 (skips straight past the end column). i: Nov 10 08:00 → Nov 12 08:00 = 2.0. d: Nov 12 08:00 → Nov 13 20:00 = 1.5. e: Nov 2 12:00 → last entry Nov 18 12:00 (left the range Nov 16) = 16.0. j: 2.5. k: 2.5 (skips review). p: doing Nov 25 09:00 → review Nov 25 21:00 = 12h = 0.5. l: Nov 26 11:30 → done Nov 29 23:30Z = 3.5, local Nov 30, inside this range. Unfinished: o (archived in doing), r (doing), q (todo). Excluded: g (done, no log), h (done, only todo→doing logged) = 2. Order by finish time: n Oct 27, m Nov 1 22:30, a Nov 4, b Nov 6 09:00, f Nov 6 12:00, c, i, d, e, j, k, p Nov 25, l. N=13 sorted: 0.0,0.5,1.0,1.0,1.479,1.5,2.0,2.0,2.5,2.5,3.5,8.0,16.0. p50 = sorted[floor(6.5)=6] = 2.0; p85 = sorted[floor(11.05)=11] = 8.0. Months (local): Oct: n = 1, partial (range starts Oct 15). Nov: everything else incl. m (Nov 1 23:30 local) and l (Nov 30 00:30 local) = 12, full month. Dec: 0, partial (range ends Dec 1). Reopened: End column review: f-reopened is in review now, so it is finished, not reopened; no other card moved back: 0 reopened."
+    },
+    {
+      "title": "E: type=feature, N=5 threshold, per day, DST elapsed time",
+      "query": {
+        "start": "doing",
+        "end": "done",
+        "from": "2026-11-01",
+        "to": "2026-11-29",
+        "per": "day",
+        "type": "feature"
+      },
+      "expected": {
+        "leadTime": [
+          {
+            "name": "m-dst-start.md",
+            "days": 8.0
+          },
+          {
+            "name": "b-skip-start.md",
+            "days": 4.0
+          },
+          {
+            "name": "d-made-in-doing.md",
+            "days": 1.5
+          },
+          {
+            "name": "j-late-created.md",
+            "days": 2.5
+          },
+          {
+            "name": "p-twice-a-day.md",
+            "days": 2.0
+          }
+        ],
+        "p50": 2.5,
+        "p85": 8.0,
+        "throughput": [
+          {
+            "period": "2026-11-01",
+            "count": 1,
+            "partial": false
+          },
+          {
+            "period": "2026-11-02",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-03",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-04",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-05",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-06",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-07",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-08",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-09",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-10",
+            "count": 1,
+            "partial": false
+          },
+          {
+            "period": "2026-11-11",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-12",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-13",
+            "count": 1,
+            "partial": false
+          },
+          {
+            "period": "2026-11-14",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-15",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-16",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-17",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-18",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-19",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-20",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-21",
+            "count": 1,
+            "partial": false
+          },
+          {
+            "period": "2026-11-22",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-23",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-24",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-25",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-26",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-27",
+            "count": 1,
+            "partial": false
+          },
+          {
+            "period": "2026-11-28",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-29",
+            "count": 0,
+            "partial": false
+          }
+        ],
+        "excluded": 0,
+        "noCreated": 0,
+        "warnings": 0,
+        "reopened": 1
+      },
+      "why": "Feature cards: b, d, f, j, m, p, r. m: Oct 24 22:30Z → Nov 1 22:30Z = 8.0 d of elapsed time (local wall clock 00:30 CEST → 23:30 CET looks like 7d23h; must be 8.0); finishes Sun Nov 1 23:30 local, inside a range starting Nov 1. b 4.0 (Nov 10), d 1.5 (Nov 13 21:00 local), j 2.5 (Nov 20 23:30Z = Nov 21 00:30 local, so day Nov 21, not Nov 20), p 2.0 (Nov 27). f unfinished, r unfinished. No feature card in done without a logged move: excluded 0. N=5 (exactly the threshold, so percentiles shown): sorted 1.5,2.0,2.5,4.0,8.0; p50 = sorted[floor(2.5)=2] = 2.5; p85 = sorted[floor(4.25)=4] = 8.0. Throughput per day: 29 days Nov 1..29, 1 on Nov 1, 10, 13, 21, 27, else 0; days are never partial. Reopened: f-reopened is a feature and its finish 11-06 is inside 11-01..11-29: 1 reopened."
+    },
+    {
+      "title": "F: type=null (no type) with Card created",
+      "query": {
+        "fromCreated": true,
+        "end": "done",
+        "from": "2026-11-02",
+        "to": "2026-11-29",
+        "per": "week",
+        "type": null
+      },
+      "expected": {
+        "leadTime": [
+          {
+            "name": "k-sunday-night.md",
+            "days": 3.5
+          }
+        ],
+        "p50": null,
+        "p85": null,
+        "throughput": [
+          {
+            "period": "2026-11-02",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-09",
+            "count": 1,
+            "partial": false
+          },
+          {
+            "period": "2026-11-16",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-11-23",
+            "count": 1,
+            "partial": false
+          }
+        ],
+        "excluded": 1,
+        "noCreated": 1,
+        "warnings": 0,
+        "reopened": 0
+      },
+      "why": "type=null means cards WITHOUT a type: g, i, k, o, q. g: in done with no log → excluded 1. i: finished Nov 12 but no creation time (birthtime only) → noCreated 1, still in throughput (week Nov 9). k: line Nov 19 11:30 → Nov 22 23:30Z = 3.5, local Mon Nov 23 → week Nov 23. o archived in doing, q in todo: unfinished. N=1: no percentiles. Weeks: 0, 1 (i), 0, 1 (k). Reopened: f-reopened has a type, the filter is no type: 0 reopened."
+    },
+    {
+      "title": "G: WIP end of day, archive, two moves a day, partial weeks",
+      "query": {
+        "start": "doing",
+        "end": "done",
+        "from": "2026-11-25",
+        "to": "2026-12-01",
+        "per": "week"
+      },
+      "expected": {
+        "leadTime": [
+          {
+            "name": "p-twice-a-day.md",
+            "days": 2.0
+          },
+          {
+            "name": "l-range-edge.md",
+            "days": 3.5
+          }
+        ],
+        "p50": null,
+        "p85": null,
+        "throughput": [
+          {
+            "period": "2026-11-23",
+            "count": 1,
+            "partial": true
+          },
+          {
+            "period": "2026-11-30",
+            "count": 1,
+            "partial": true
+          }
+        ],
+        "wip": {
+          "days": [
+            "2026-11-25",
+            "2026-11-26",
+            "2026-11-27",
+            "2026-11-28",
+            "2026-11-29",
+            "2026-11-30",
+            "2026-12-01"
+          ],
+          "columns": {
+            "todo": [
+              1,
+              0,
+              1,
+              0,
+              0,
+              1,
+              1
+            ],
+            "doing": [
+              2,
+              2,
+              2,
+              3,
+              3,
+              2,
+              1
+            ],
+            "review": [
+              1,
+              1,
+              0,
+              0,
+              0,
+              1,
+              1
+            ],
+            "done": [
+              12,
+              12,
+              13,
+              13,
+              13,
+              13,
+              14
+            ]
+          }
+        },
+        "excluded": 2,
+        "noCreated": 0,
+        "warnings": 0,
+        "reopened": 0
+      },
+      "why": "Lead: finishes local Nov 25 – Dec 1: p Nov 27 (2.0), l Nov 30 00:30 local (3.5). f's Nov 6 finish is outside and it is unfinished now anyway. N=2, no percentiles. Weeks: Nov 23–29 cut by from=Nov 25 → partial, 1 (p); Nov 30–Dec 6 cut by to=Dec 1 → partial, 1 (l). WIP = column at end of each LOCAL day (next local midnight = 23:00Z same date). Per card: a,b,c,d,e,i,j,k,m,n done all days; g done all days (no log; in its current column since its created time Nov 10); f done Nov 25–29, review Nov 30 (09:00Z) and Dec 1; h doing (logged Nov 17) until the unlogged jump to its current column done at the end of the timeline (now, Dec 1 12:00Z) → doing Nov 25–30, done Dec 1; l todo Nov 25, doing Nov 26–29 (its done move at Nov 29 23:30Z is after Nov 29's end at 23:00Z), done Nov 30–Dec 1; o doing Nov 25, archived Nov 26 10:00 → gone from Nov 26; p doing AND review on Nov 25 → only review counts at end of day; review Nov 26; done from Nov 27; q appears Nov 30 08:00 with no status, todo from 09:00 → todo Nov 30, Dec 1 (absent before); r appears Nov 27 in todo, doing from Nov 28. Totals: Nov 25 todo l=1, doing h,o=2, review p=1, done 12 (a,b,c,d,e,f,g,i,j,k,m,n). Nov 26 todo 0, doing h,l=2, review p=1, done 12. Nov 27 todo r=1, doing h,l=2, review 0, done 13 (+p). Nov 28 todo 0, doing h,l,r=3, review 0, done 13. Nov 29 same as Nov 28. Nov 30 todo q=1, doing h,r=2, review f=1, done 13 (−f +l). Dec 1 todo q=1, doing r=1, review f=1, done 14 (+h). Check: day totals 16,15,16,16,16,17,17 = cards existing and not archived. Reopened: Range 11-25..12-01: f-reopened finished 11-06, outside it: 0 reopened."
+    },
+    {
+      "title": "H: DST end (25 Oct) day buckets and WIP, start todo end doing",
+      "query": {
+        "start": "todo",
+        "end": "doing",
+        "from": "2026-10-24",
+        "to": "2026-10-27",
+        "per": "day"
+      },
+      "expected": {
+        "leadTime": [
+          {
+            "name": "m-dst-start.md",
+            "days": 4.5
+          },
+          {
+            "name": "n-dst-rounding.md",
+            "days": 3.5
+          }
+        ],
+        "p50": null,
+        "p85": null,
+        "throughput": [
+          {
+            "period": "2026-10-24",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-10-25",
+            "count": 2,
+            "partial": false
+          },
+          {
+            "period": "2026-10-26",
+            "count": 0,
+            "partial": false
+          },
+          {
+            "period": "2026-10-27",
+            "count": 0,
+            "partial": false
+          }
+        ],
+        "wip": {
+          "days": [
+            "2026-10-24",
+            "2026-10-25",
+            "2026-10-26",
+            "2026-10-27"
+          ],
+          "columns": {
+            "todo": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "doing": [
+              0,
+              2,
+              2,
+              1
+            ],
+            "review": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "done": [
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "excluded": 1,
+        "noCreated": 0,
+        "warnings": 0,
+        "reopened": 0
+      },
+      "why": "Stockholm leaves summer time Sun Oct 25 2026 at 01:00Z, so Oct 25 is a 25-hour day. Local day ends: Oct 24 ends 22:00Z (CEST), Oct 25 ends 23:00Z (CET), Oct 26 ends 23:00Z, Oct 27 ends 23:00Z. Only m (appears Oct 20) and n (appears Oct 22) exist then. Start todo = the column they were made in (created line). Finish = entry into doing or later. m: Oct 20 10:30 → Oct 24 22:30Z = 4.5; local Oct 25 00:30 CEST → day Oct 25 (fixed UTC+1 would say Oct 24 23:30). n: Oct 22 10:30 → Oct 25 22:30Z = 3.5; local Oct 25 23:30 CET → day Oct 25 (fixed UTC+2 would say Oct 26 00:30). Both finish on Oct 25: throughput 0,2,0,0. Excluded: cards now at or past doing with no logged move there: g only (h logged todo→doing) = 1. WIP: Oct 24 at 22:00Z both still todo (m moves 22:30Z) → todo 2; Oct 25 at 23:00Z both doing; Oct 26 both doing; Oct 27 n in review (10:00Z) → doing 1, review 1. doing+review is ZERO on Oct 24 (the zero-WIP day for the default doing→done WIP columns). Four day buckets, none duplicated or skipped across the 25-hour day. Reopened: End column doing: f-reopened is in review, past doing, so finished; no card moved back before doing: 0 reopened."
+    },
+    {
+      "title": "I: fallbacks — unknown start column, bad from date, unknown per",
+      "query": {
+        "start": "nope",
+        "end": "done",
+        "from": "2026-13-45",
+        "to": "2026-11-29",
+        "per": "fortnight"
+      },
+      "expected": {
+        "leadTime": [
+          {
+            "name": "m-dst-start.md",
+            "days": 8.0
+          },
+          {
+            "name": "n-dst-rounding.md",
+            "days": 8.5
+          },
+          {
+            "name": "a-plain.md",
+            "days": 2.5
+          },
+          {
+            "name": "b-skip-start.md",
+            "days": 4.0
+          },
+          {
+            "name": "c-skip-end.md",
+            "days": 1.0
+          },
+          {
+            "name": "i-birthtime.md",
+            "days": 2.0
+          },
+          {
+            "name": "d-made-in-doing.md",
+            "days": 1.5
+          },
+          {
+            "name": "e-rework.md",
+            "days": 16.0
+          },
+          {
+            "name": "j-late-created.md",
+            "days": 2.5
+          },
+          {
+            "name": "k-sunday-night.md",
+            "days": 2.5
+          },
+          {
+            "name": "p-twice-a-day.md",
+            "days": 2.0
+          }
+        ],
+        "p50": 2.5,
+        "p85": 8.5,
+        "throughput": [
+          {
+            "period": "2026-10-19",
+            "count": 0,
+            "partial": true
+          },
+          {
+            "period": "2026-10-26",
+            "count": 1,
+            "partial": false
+          },
+          {
+            "period": "2026-11-02",
+            "count": 2,
+            "partial": false
+          },
+          {
+            "period": "2026-11-09",
+            "count": 4,
+            "partial": false
+          },
+          {
+            "period": "2026-11-16",
+            "count": 2,
+            "partial": false
+          },
+          {
+            "period": "2026-11-23",
+            "count": 2,
+            "partial": false
+          }
+        ],
+        "excluded": 2,
+        "noCreated": 0,
+        "warnings": 3,
+        "reopened": 1
+      },
+      "why": "Three warnings, each falling back to its default: start 'nope' → second status column = doing; from '2026-13-45' → default 'last 12 weeks clipped to the first event': 12 weeks before today (Dec 1) is early September, before the first event (m's card: created, Oct 20 10:30Z = Oct 20 local), so from = 2026-10-20 whatever the exact 12-week arithmetic; per 'fortnight' → week. to=2026-11-29 is valid and kept. Finishes Oct 20 – Nov 29 local: m (Sun Nov 1, 8.0) + the ten of case A. N=11 sorted: 1.0,1.5,2.0,2.0,2.5,2.5,2.5,4.0,8.0,8.5,16.0. p50 = sorted[floor(5.5)=5] = 2.5; p85 = sorted[floor(9.35)=9] = 8.5. Weeks: Oct 19–25 cut by from=Oct 20 → partial, 0; Oct 26–Nov 1: m = 1; then 2,4,2,2 as in case A. Excluded g, h = 2. Reopened: Range falls back to the last 12 weeks to 11-29; f-reopened finished 11-06 inside it: 1 reopened."
+    },
+    {
+      "title": "J: end not after start → warning, empty charts",
+      "query": {
+        "start": "review",
+        "end": "doing",
+        "from": "2026-11-02",
+        "to": "2026-11-29",
+        "per": "week"
+      },
+      "expected": {
+        "leadTime": [],
+        "p50": null,
+        "p85": null,
+        "throughput": [],
+        "excluded": 0,
+        "noCreated": 0,
+        "warnings": 1,
+        "reopened": 0
+      },
+      "why": "doing comes before review in board order, so end is not after start: one warning and empty charts, never swapped. Nothing is computed, so nothing is excluded. Reopened: End not after start: no computation, 0 reopened."
+    }
+  ],
+  "export": {
+    "rows": [
+      {
+        "issue_key": "a-plain",
+        "issue_type": "bug",
+        "status": "todo",
+        "event_date": "2026-11-02T08:00:00Z",
+        "issue_created": "2026-11-02T08:00:00Z",
+        "labels": "ui, auth"
+      },
+      {
+        "issue_key": "a-plain",
+        "issue_type": "bug",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-11-03T08:00:00Z",
+        "issue_created": "2026-11-02T08:00:00Z",
+        "labels": "ui, auth"
+      },
+      {
+        "issue_key": "a-plain",
+        "issue_type": "bug",
+        "status": "review",
+        "from_status": "doing",
+        "event_date": "2026-11-04T08:00:00Z",
+        "issue_created": "2026-11-02T08:00:00Z",
+        "labels": "ui, auth"
+      },
+      {
+        "issue_key": "a-plain",
+        "issue_type": "bug",
+        "status": "done",
+        "from_status": "review",
+        "event_date": "2026-11-05T20:00:00Z",
+        "issue_created": "2026-11-02T08:00:00Z",
+        "labels": "ui, auth"
+      },
+      {
+        "issue_key": "b-skip-start",
+        "issue_type": "feature",
+        "status": "todo",
+        "event_date": "2026-11-05T09:00:00Z",
+        "issue_created": "2026-11-05T09:00:00Z"
+      },
+      {
+        "issue_key": "b-skip-start",
+        "issue_type": "feature",
+        "status": "review",
+        "from_status": "todo",
+        "event_date": "2026-11-06T09:00:00Z",
+        "issue_created": "2026-11-05T09:00:00Z"
+      },
+      {
+        "issue_key": "b-skip-start",
+        "issue_type": "feature",
+        "status": "done",
+        "from_status": "review",
+        "event_date": "2026-11-10T09:00:00Z",
+        "issue_created": "2026-11-05T09:00:00Z"
+      },
+      {
+        "issue_key": "c-skip-end",
+        "issue_type": "bug",
+        "status": "todo",
+        "event_date": "2026-11-09T10:00:00Z",
+        "issue_created": "2026-11-09T10:00:00Z"
+      },
+      {
+        "issue_key": "c-skip-end",
+        "issue_type": "bug",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-11-10T10:00:00Z",
+        "issue_created": "2026-11-09T10:00:00Z"
+      },
+      {
+        "issue_key": "c-skip-end",
+        "issue_type": "bug",
+        "status": "done",
+        "from_status": "doing",
+        "event_date": "2026-11-11T10:00:00Z",
+        "issue_created": "2026-11-09T10:00:00Z"
+      },
+      {
+        "issue_key": "d-made-in-doing",
+        "issue_type": "feature",
+        "status": "doing",
+        "event_date": "2026-11-12T08:00:00Z",
+        "issue_created": "2026-11-12T08:00:00Z"
+      },
+      {
+        "issue_key": "d-made-in-doing",
+        "issue_type": "feature",
+        "status": "done",
+        "from_status": "doing",
+        "event_date": "2026-11-13T20:00:00Z",
+        "issue_created": "2026-11-12T08:00:00Z"
+      },
+      {
+        "issue_key": "e-rework",
+        "issue_type": "bug",
+        "status": "todo",
+        "event_date": "2026-11-02T00:00:00Z",
+        "issue_created": "2026-11-02T00:00:00Z",
+        "labels": "backend"
+      },
+      {
+        "issue_key": "e-rework",
+        "issue_type": "bug",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-11-02T12:00:00Z",
+        "issue_created": "2026-11-02T00:00:00Z",
+        "labels": "backend"
+      },
+      {
+        "issue_key": "e-rework",
+        "issue_type": "bug",
+        "status": "done",
+        "from_status": "doing",
+        "event_date": "2026-11-04T12:00:00Z",
+        "issue_created": "2026-11-02T00:00:00Z",
+        "labels": "backend"
+      },
+      {
+        "issue_key": "e-rework",
+        "issue_type": "bug",
+        "status": "doing",
+        "from_status": "done",
+        "event_date": "2026-11-16T12:00:00Z",
+        "issue_created": "2026-11-02T00:00:00Z",
+        "labels": "backend"
+      },
+      {
+        "issue_key": "e-rework",
+        "issue_type": "bug",
+        "status": "done",
+        "from_status": "doing",
+        "event_date": "2026-11-18T12:00:00Z",
+        "issue_created": "2026-11-02T00:00:00Z",
+        "labels": "backend"
+      },
+      {
+        "issue_key": "f-reopened",
+        "issue_type": "feature",
+        "status": "todo",
+        "event_date": "2026-11-03T09:00:00Z",
+        "issue_created": "2026-11-03T09:00:00Z"
+      },
+      {
+        "issue_key": "f-reopened",
+        "issue_type": "feature",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-11-04T12:00:00Z",
+        "issue_created": "2026-11-03T09:00:00Z"
+      },
+      {
+        "issue_key": "f-reopened",
+        "issue_type": "feature",
+        "status": "done",
+        "from_status": "doing",
+        "event_date": "2026-11-06T12:00:00Z",
+        "issue_created": "2026-11-03T09:00:00Z"
+      },
+      {
+        "issue_key": "f-reopened",
+        "issue_type": "feature",
+        "status": "review",
+        "from_status": "done",
+        "event_date": "2026-11-30T09:00:00Z",
+        "issue_created": "2026-11-03T09:00:00Z"
+      },
+      {
+        "issue_key": "h-moved-outside",
+        "issue_type": "bug",
+        "status": "todo",
+        "event_date": "2026-11-16T08:00:00Z",
+        "issue_created": "2026-11-16T08:00:00Z"
+      },
+      {
+        "issue_key": "h-moved-outside",
+        "issue_type": "bug",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-11-17T08:00:00Z",
+        "issue_created": "2026-11-16T08:00:00Z"
+      },
+      {
+        "issue_key": "i-birthtime",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-11-10T08:00:00Z",
+        "issue_created": "2026-11-10T08:00:00Z"
+      },
+      {
+        "issue_key": "i-birthtime",
+        "status": "done",
+        "from_status": "doing",
+        "event_date": "2026-11-12T08:00:00Z",
+        "issue_created": "2026-11-10T08:00:00Z"
+      },
+      {
+        "issue_key": "j-late-created",
+        "issue_type": "feature",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-11-18T11:30:00Z",
+        "issue_created": "2026-11-18T11:30:00Z"
+      },
+      {
+        "issue_key": "j-late-created",
+        "issue_type": "feature",
+        "status": "done",
+        "from_status": "doing",
+        "event_date": "2026-11-20T23:30:00Z",
+        "issue_created": "2026-11-18T11:30:00Z"
+      },
+      {
+        "issue_key": "k-sunday-night",
+        "status": "todo",
+        "event_date": "2026-11-19T11:30:00Z",
+        "issue_created": "2026-11-19T11:30:00Z"
+      },
+      {
+        "issue_key": "k-sunday-night",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-11-20T11:30:00Z",
+        "issue_created": "2026-11-19T11:30:00Z"
+      },
+      {
+        "issue_key": "k-sunday-night",
+        "status": "done",
+        "from_status": "doing",
+        "event_date": "2026-11-22T23:30:00Z",
+        "issue_created": "2026-11-19T11:30:00Z"
+      },
+      {
+        "issue_key": "l-range-edge",
+        "issue_type": "bug",
+        "status": "todo",
+        "event_date": "2026-11-25T08:00:00Z",
+        "issue_created": "2026-11-25T08:00:00Z"
+      },
+      {
+        "issue_key": "l-range-edge",
+        "issue_type": "bug",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-11-26T11:30:00Z",
+        "issue_created": "2026-11-25T08:00:00Z"
+      },
+      {
+        "issue_key": "l-range-edge",
+        "issue_type": "bug",
+        "status": "done",
+        "from_status": "doing",
+        "event_date": "2026-11-29T23:30:00Z",
+        "issue_created": "2026-11-25T08:00:00Z"
+      },
+      {
+        "issue_key": "m-dst-start",
+        "issue_type": "feature",
+        "status": "todo",
+        "event_date": "2026-10-20T10:30:00Z",
+        "issue_created": "2026-10-20T10:30:00Z"
+      },
+      {
+        "issue_key": "m-dst-start",
+        "issue_type": "feature",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-10-24T22:30:00Z",
+        "issue_created": "2026-10-20T10:30:00Z"
+      },
+      {
+        "issue_key": "m-dst-start",
+        "issue_type": "feature",
+        "status": "done",
+        "from_status": "doing",
+        "event_date": "2026-11-01T22:30:00Z",
+        "issue_created": "2026-10-20T10:30:00Z"
+      },
+      {
+        "issue_key": "n-dst-rounding",
+        "issue_type": "bug",
+        "status": "todo",
+        "event_date": "2026-10-22T10:30:00Z",
+        "issue_created": "2026-10-22T10:30:00Z"
+      },
+      {
+        "issue_key": "n-dst-rounding",
+        "issue_type": "bug",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-10-25T22:30:00Z",
+        "issue_created": "2026-10-22T10:30:00Z"
+      },
+      {
+        "issue_key": "n-dst-rounding",
+        "issue_type": "bug",
+        "status": "review",
+        "from_status": "doing",
+        "event_date": "2026-10-27T10:00:00Z",
+        "issue_created": "2026-10-22T10:30:00Z"
+      },
+      {
+        "issue_key": "n-dst-rounding",
+        "issue_type": "bug",
+        "status": "done",
+        "from_status": "review",
+        "event_date": "2026-11-03T10:30:00Z",
+        "issue_created": "2026-10-22T10:30:00Z"
+      },
+      {
+        "issue_key": "o-archived",
+        "status": "todo",
+        "event_date": "2026-11-23T08:00:00Z",
+        "issue_created": "2026-11-23T08:00:00Z"
+      },
+      {
+        "issue_key": "o-archived",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-11-24T08:00:00Z",
+        "issue_created": "2026-11-23T08:00:00Z"
+      },
+      {
+        "issue_key": "p-twice-a-day",
+        "issue_type": "feature",
+        "status": "todo",
+        "event_date": "2026-11-24T09:00:00Z",
+        "issue_created": "2026-11-24T09:00:00Z"
+      },
+      {
+        "issue_key": "p-twice-a-day",
+        "issue_type": "feature",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-11-25T09:00:00Z",
+        "issue_created": "2026-11-24T09:00:00Z"
+      },
+      {
+        "issue_key": "p-twice-a-day",
+        "issue_type": "feature",
+        "status": "review",
+        "from_status": "doing",
+        "event_date": "2026-11-25T21:00:00Z",
+        "issue_created": "2026-11-24T09:00:00Z"
+      },
+      {
+        "issue_key": "p-twice-a-day",
+        "issue_type": "feature",
+        "status": "done",
+        "from_status": "review",
+        "event_date": "2026-11-27T09:00:00Z",
+        "issue_created": "2026-11-24T09:00:00Z"
+      },
+      {
+        "issue_key": "q-no-status",
+        "status": "No status",
+        "event_date": "2026-11-30T08:00:00Z",
+        "issue_created": "2026-11-30T08:00:00Z"
+      },
+      {
+        "issue_key": "q-no-status",
+        "status": "todo",
+        "from_status": "No status",
+        "event_date": "2026-11-30T09:00:00Z",
+        "issue_created": "2026-11-30T08:00:00Z"
+      },
+      {
+        "issue_key": "r-in-progress",
+        "issue_type": "feature",
+        "status": "todo",
+        "event_date": "2026-11-27T08:00:00Z",
+        "issue_created": "2026-11-27T08:00:00Z"
+      },
+      {
+        "issue_key": "r-in-progress",
+        "issue_type": "feature",
+        "status": "doing",
+        "from_status": "todo",
+        "event_date": "2026-11-28T08:00:00Z",
+        "issue_created": "2026-11-27T08:00:00Z"
+      }
+    ],
+    "why": "One row per logged event, sorted by issue_key then event_date. card: created → row for the column it was made in (from of the first status change), no from_status; each status change → row with from_status; archive lines and unlogged state skipped. g has no log → no rows (1 card left out; CLI: 'Exported 50 rows from 18 cards'). q: made with no status → status 'No status', then todo from 'No status'. issue_created: line, else field (j: field Nov 20 11:30 is later than its first logged move Nov 18 11:30 → 2026-11-18T11:30:00Z), never birthtime (i → its first row's event_date 2026-11-10T08:00:00Z). b's created field (Nov 1) loses to its line (Nov 5). issue_type left out for cards without type; labels = tags joined ', ', left out when none. Row counts: a4 b3 c3 d2 e5 f4 h2 i2 j2 k3 l3 m3 n4 o2 p4 q2 r2 = 50."
+  },
+  "ambiguities": [
+    "excluded: SPEC says cards with 'no logged move across a boundary' are left out and counted. Chosen: excluded = cards whose CURRENT column is at/after the end column but that have no logged entry into the finished range (g, h); counted regardless of date range (they have no logged finish to place) but subject to the type filter. A card with a logged finish but no logged start (not in this dataset) is unspecified: should it be in throughput but not lead time, like Card created's noCreated?",
+    "Single 'excluded' number: SPEC says 'each chart states how many were left out'. In this dataset lead-time and throughput exclusions are the same cards, so one number suffices.",
+    "Reopened card and the date range (f): finished Nov 6, moved back Nov 30. Chosen: 'unfinished again' is judged on the whole timeline as of now, so f is not in lead time even for a range ending Nov 29 (cases A, E). The alternative (state as of the range end) would add f with 2.0.",
+    "'card: created' line names no column. Chosen: the column it was made in = the 'from' of the first status change, else the current status (Replay's rule). Consequence: a card with a created line and no status changes counts as made in its current column, i.e. as a logged move (h therefore needs its logged todo→doing).",
+    "Card created with both a line and a created field (b): SPEC says line, else field; 'earliest' applies only to logged moves. Chosen: line wins even when the field is earlier (5.0, not 9.0).",
+    "'Earliest logged move' for Card created: chosen to mean the earliest logged status change (only status lines precede the created field in j).",
+    "Unlogged jump to the current state in WIP (h, also g): SPEC says such a card 'still counts in today's WIP by its current column' and Replay says it jumps 'at the end'. Chosen: it keeps its last logged column on past days and shows the current column from now (Dec 1); a card with no log at all (g) is in its current column from its appearance (created → birthtime).",
+    "WIP output columns: SPEC returns WIP for ticked columns; chosen to list all four current columns (compare the ones the implementation returns). 'No status' is never non-zero at an end of day here.",
+    "Today's WIP bucket (Dec 1) is evaluated at now (12:00Z), not at the future end of day; the results are the same here.",
+    "Throughput period labels: chosen = local date of the period's first day (Monday for weeks, the 1st for months), even when the range cuts the period (e.g. '2026-10-19' for a week starting before from=Oct 20). Days are never partial.",
+    "Empty charts (case J): chosen leadTime [] and throughput [] (no periods), excluded/noCreated 0. Alternative: zero-count periods.",
+    "Percentile threshold: SPEC says below 5 cards no p50/p85 lines; chosen that the server returns null for N<5 (cases C, F, G, H).",
+    "Lead time days: elapsed UTC time / 24h, so DST does not change it (m = 8.0). Rounding to one decimal is only for display/comparison; sorting and percentiles use the exact value (n = 1.4792 in case D).",
+    "Bad date: chosen that only the bad bound falls back to its default; the other valid bound is kept. 'First event' = the earliest timeline event (m's card: created).",
+    "Export event_date / issue_created: SPEC says 'changelog timestamp, ISO UTC with Z' and 'values as raw as possible'. Chosen: the timestamp exactly as written (no milliseconds). If the implementation round-trips through Date (toISOString) it would give '.000Z' — compare as instants if that is intended.",
+    "Export issue_created for a card without line or field (i): first row's event_date; for j (field later than first logged move) the earliest logged move.",
+    "Archived cards in lead time/throughput: assumed included like any card (export includes them); no archived card finishes inside any tested range, so the cases don't depend on it."
+  ]
+}

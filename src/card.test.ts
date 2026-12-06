@@ -269,3 +269,114 @@ test('a lane move is logged like a field change, and nothing else changes', () =
   assert.match(applyChange(sample, { lane: { from: 'frontend', to: null } }, 'bo', NOW), /lane: frontend → \(none\)\n$/);
   assert.equal(applyChange(sample, { lane: { from: 'a', to: 'a' } }, 'bo', NOW), sample);
 });
+
+test('a UTF-8 BOM before the front-matter is read, edited in place and kept', () => {
+  const raw = '﻿---\nstatus: a\n---\nbody\n';
+  assert.equal(parseCard(raw, meta).status, 'a');
+  const out = applyChange(raw, { fields: { status: 'b' } }, 'm', NOW);
+  assert.equal(out, `﻿---\nstatus: b\n---\nbody\n\n## Changelog\n\n- ${NOW} m status: a → b\n`);
+});
+
+test('clearing the last field keeps the front-matter comments', () => {
+  const out = applyChange('---\n# keep\nstatus: a\n---\nbody\n', { fields: { status: '' } }, 'm', NOW);
+  assert.equal(out, `---\n# keep\n---\nbody\n\n## Changelog\n\n- ${NOW} m status: a → (none)\n`);
+});
+
+test('clearing the last field of an uncommented front-matter removes the block', () => {
+  const out = applyChange('---\nstatus: a\n---\nbody\n', { fields: { status: '' } }, 'm', NOW);
+  assert.equal(out, `body\n\n## Changelog\n\n- ${NOW} m status: a → (none)\n`);
+});
+
+test('adding a field to a comment-only front-matter adds no blank line', () => {
+  assert.equal(applyChange('---\n# only\n---\nbody\n', { rank: 5 }, 'm', NOW), '---\n# only\nrank: 5\n---\nbody\n');
+});
+
+test('a blank line between a top comment and the first field is kept', () => {
+  assert.equal(applyChange('---\n# keep\n\nstatus: a\n---\nbody\n', { rank: 5 }, 'm', NOW), '---\n# keep\n\nstatus: a\nrank: 5\n---\nbody\n');
+});
+
+test('a CRLF card stays CRLF through a comment, a body edit and a rank change', () => {
+  const crlf = sample.replace(/\n/g, '\r\n');
+  const noLf = (s: string) => assert.doesNotMatch(s.replace(/\r\n/g, ''), /\n/);
+  const c = applyChange(crlf, { comment: 'Hi\nthere' }, 'anna', NOW);
+  noLf(c);
+  assert.match(c, /\r\n## Comments\r\n\r\n### .* anna\r\n\r\nHi\r\nthere\r\n/);
+  const b = applyChange(crlf, { body: 'New\nbody\n' }, 'm', NOW);
+  noLf(b);
+  assert.match(b, /\r\nNew\r\nbody\r\n/);
+  assert.equal(applyChange(crlf, { rank: 2000 }, 'm', NOW), crlf.replace('priority: high\r\n', 'priority: high\r\nrank: 2000\r\n'));
+});
+
+test('a mostly-LF file with one stray CRLF stays LF (majority line ending wins)', () => {
+  const mixed = sample.replace('priority: high\n', 'priority: high\r\n');
+  const out = applyChange(mixed, { rank: 2000 }, 'm', NOW);
+  assert.equal(out.split('\r\n').length, 1, 'no CRLF left');
+  const crlfMostly = sample.replace(/\n/g, '\r\n').replace('priority: high\r\n', 'priority: high\n');
+  assert.doesNotMatch(applyChange(crlfMostly, { rank: 2000 }, 'm', NOW).replace(/\r\n/g, ''), /\n/);
+});
+
+// Front-matter edits are byte-for-byte: every line Markanban doesn't change stays exactly as written.
+const handWritten = `---
+# notes up top
+status:   todo   # where it is
+type: bug
+summary: ${'a long line that yaml would fold at eighty characters if it re-serialized it '.repeat(2).trim()}
+flow: [a,b]
+map: {x: 1,y: 2}
+code: 007
+hex: 0x1F
+exp: 1e3
+plus: +5
+half: .5
+list:
+- one
+- two
+quoted: 'single'
+dq: "double"
+text: |
+  line one
+  line two
+base: &b hello
+ref: *b
+# trailing comment
+---
+body
+`;
+
+test('front-matter edits leave every untouched line byte-identical', () => {
+  const s = applyChange(handWritten, { fields: { status: 'doing' } }, 'm', NOW);
+  assert.equal(s, handWritten.replace('status:   todo   # where it is', 'status:   doing   # where it is').replace('body\n', `body\n\n## Changelog\n\n- ${NOW} m status: todo → doing\n`));
+  const a = applyChange(s, { fields: { assignee: 'anna' } }, 'm', NOW);
+  assert.equal(a, s.replace('# trailing comment\n', '# trailing comment\nassignee: anna\n') + `- ${NOW} m assignee: (none) → anna\n`);
+  const t = applyChange(a, { fields: { type: '' } }, 'm', NOW);
+  assert.equal(t, a.replace('type: bug\n', '') + `- ${NOW} m type: bug → (none)\n`);
+});
+
+test('changing a value with an inline comment keeps the comment', () => {
+  assert.equal(applyChange('---\nstatus: a # c\n---\n', { rank: 1 }, 'm', NOW), '---\nstatus: a # c\nrank: 1\n---\n');
+  assert.match(applyChange('---\nstatus: a # c\n---\n', { fields: { status: 'b' } }, 'm', NOW), /^---\nstatus: b # c\n---\n/);
+});
+
+test('a block-list tags key is rewritten as a block list, neighbours untouched', () => {
+  const out = applyChange('---\ntags:\n- a\nx:   1\n---\n', { fields: { tags: 'a, b' } }, 'm', NOW);
+  assert.match(out, /^---\ntags:\n {2}- a\n {2}- b\nx: {3}1\n---\n/);
+  assert.match(applyChange('---\ntags: [a]\nx:   1\n---\n', { fields: { tags: 'a, b' } }, 'm', NOW), /^---\ntags: \[a, b\]\nx: {3}1\n---\n/);
+});
+
+test('new values are quoted when YAML would read them as something else', () => {
+  for (const v of ['yes', '123', 'null', '#x', 'a: b', 'off']) {
+    const out = applyChange('---\nstatus: a\n---\n', { fields: { status: v } }, 'm', NOW);
+    assert.equal(parseCard(out, meta).status, v);
+    assert.match(out, /^---\nstatus: ["'].+["']\n---/);
+    const added = applyChange('---\nx: 1\n---\n', { fields: { status: v } }, 'm', NOW);
+    assert.match(added, /^---\nx: 1\nstatus: ["'].+["']\n---/);
+  }
+});
+
+test('a CRLF front-matter stays CRLF and byte-identical outside the changed line', () => {
+  const crlf = handWritten.replace(/\n/g, '\r\n');
+  const out = applyChange(crlf, { fields: { status: 'doing' } }, 'm', NOW);
+  const fm = (x: string) => x.slice(0, x.indexOf('---\r\nbody'));
+  assert.equal(fm(out), fm(crlf).replace('todo   #', 'doing   #'));
+  assert.doesNotMatch(out.replace(/\r\n/g, ''), /\n/);
+});

@@ -9,7 +9,7 @@ import { CONFIG_FILE, parseConfig } from './board.ts';
 import { parseCard } from './card.ts';
 import { statsExport } from './stats.ts';
 
-const { values, positionals } = parseArgs({
+const parse = () => parseArgs({
   allowPositionals: true,
   options: {
     port: { type: 'string', default: '4242' },
@@ -19,6 +19,13 @@ const { values, positionals } = parseArgs({
     help: { type: 'boolean', short: 'h', default: false },
   },
 });
+let args: ReturnType<typeof parse>;
+try { args = parse(); } catch (e) {
+  // A typo'd flag is a user error, not a crash: one line, no stack trace.
+  console.error(`${(e as Error).message.split('.')[0]}. Try --help`);
+  process.exit(1);
+}
+const { values, positionals } = args;
 
 if (values.help) {
   console.log(`Usage: markanban [folder] [--port 4242] [--user name] [--no-open] [-h|--help]

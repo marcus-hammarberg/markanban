@@ -1,6 +1,7 @@
 // The only module that touches the filesystem.
 import fs, { type Dirent } from 'node:fs';
-import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { lstat, mkdir, open, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { CONFIG_FILE } from './board.ts';
 
@@ -70,6 +71,22 @@ export function createStorage(root: string) {
     return full;
   };
   const resolve = (name: string) => (name === CONFIG_FILE ? path.join(dir, name) : cardPath(name));
+  /** Refuses (400) a path whose real location, symlinks resolved, is outside the board. Missing tail: checks the deepest existing ancestor. */
+  const inside = async (p: string, name: string) => {
+    const base = await realpath(dir);
+    for (let cur = p; ; cur = path.dirname(cur)) {
+      try {
+        const real = await realpath(cur);
+        if (real !== base && !real.startsWith(base + path.sep)) throw invalid(name);
+        return;
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException).code;
+        if (code !== 'ENOENT' && code !== 'ENOTDIR') throw e;
+        // A dangling symlink exists but can't be resolved: writing through it would create its target.
+        if (await lstat(cur).then(() => true, () => false)) throw invalid(name);
+      }
+    }
+  };
   const exists = (p: string) => stat(p).then(() => true, (e) => {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return false;
     throw e;
@@ -79,7 +96,8 @@ export function createStorage(root: string) {
   const attachmentPath = (card: string, file?: string) => {
     const folder = cardPath(card).replace(/\.md$/i, '');
     if (file === undefined) return folder;
-    if (file.startsWith('.') || path.basename(file) !== file || /[\\/]/.test(file)) throw invalid(file);
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters in a file name are refused on purpose
+    if (file.startsWith('.') || path.basename(file) !== file || /[\\/\u0000-\u001f]/.test(file)) throw invalid(file);
     return path.join(folder, file);
   };
 
@@ -106,7 +124,9 @@ export function createStorage(root: string) {
 
     async read(name: string): Promise<string | null> {
       try {
-        return await readFile(resolve(name), 'utf8');
+        const full = resolve(name);
+        await inside(full, name);
+        return await readFile(full, 'utf8');
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
         throw e;
@@ -116,10 +136,16 @@ export function createStorage(root: string) {
     /** create: fail if the file exists. Otherwise write atomically (temp file + rename). */
     async write(name: string, text: string, opts: { create?: boolean } = {}) {
       const full = resolve(name);
+      await inside(full, name);
       if (opts.create) return writeFile(full, text, { flag: 'wx' });
-      const tmp = path.join(path.dirname(full), `.${path.basename(full)}.${process.pid}.tmp`);
-      await writeFile(tmp, text);
-      await rename(tmp, full);
+      const tmp = path.join(path.dirname(full), `.${path.basename(full)}.${randomUUID()}.tmp`);
+      try {
+        await writeFile(tmp, text);
+        await rename(tmp, full);
+      } catch (e) {
+        await rm(tmp, { force: true });
+        throw e;
+      }
     },
 
     /**
@@ -131,6 +157,7 @@ export function createStorage(root: string) {
       const [srcFolder, dstFolder] = [src, dst].map((p) => p.replace(/\.md$/i, ''));
       const where = to.includes('/') ? to.split('/')[0] : 'The top level';
       const base = path.basename(dst);
+      for (const [p, n] of [[src, from], [dst, to], [srcFolder, from], [dstFolder, to]]) await inside(p, n);
       if (await exists(dst)) throw Object.assign(new Error(`${where} already has ${base}`), { status: 409 });
       if (await exists(dstFolder)) throw Object.assign(new Error(`${where} already has a folder ${path.basename(dstFolder)}`), { status: 409 });
       // ponytail: check-then-rename; a file a sync client creates at `dst` in between would be replaced. Use link+unlink if that ever shows up.
@@ -147,7 +174,9 @@ export function createStorage(root: string) {
     /** A card's attachments: visible files in its folder, sorted. No folder means none. */
     async listAttachments(card: string): Promise<string[]> {
       try {
-        const entries = await readdir(attachmentPath(card), { withFileTypes: true });
+        const folder = attachmentPath(card);
+        await inside(folder, card);
+        const entries = await readdir(folder, { withFileTypes: true });
         return entries.filter((e) => e.isFile() && !e.name.startsWith('.')).map((e) => e.name).sort();
       } catch (e) {
         if (['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '')) return [];
@@ -157,7 +186,9 @@ export function createStorage(root: string) {
 
     async readAttachment(card: string, file: string): Promise<Buffer | null> {
       try {
-        return await readFile(attachmentPath(card, file));
+        const full = attachmentPath(card, file);
+        await inside(full, file);
+        return await readFile(full);
       } catch (e) {
         if (['ENOENT', 'EISDIR'].includes((e as NodeJS.ErrnoException).code ?? '')) return null;
         throw e;
@@ -171,6 +202,7 @@ export function createStorage(root: string) {
     async writeAttachment(card: string, wanted: string, data: AsyncIterable<Buffer> | Iterable<Buffer>): Promise<string> {
       const folder = attachmentPath(card);
       const name = attachmentName(wanted);
+      await inside(path.join(folder, name), card);
       await mkdir(folder, { recursive: true });
       const tmp = path.join(folder, `.${name}.${process.pid}.${Date.now()}.tmp`);
       try {

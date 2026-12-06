@@ -37,6 +37,36 @@ test('config problems: skip the broken part, fall back, warn with valid values',
   assert.match(broken.warnings[0], /not valid YAML/);
 });
 
+test('config: a top level that is not a map gives defaults and one warning naming the valid keys', () => {
+  for (const text of ['- a\n- b\n', '42\n']) {
+    const c = parseConfig(text);
+    assert.deepEqual({ ...c, warnings: [] }, parseConfig(''));
+    assert.equal(c.warnings.length, 1);
+    assert.match(c.warnings[0], /should be a map.*columns, noStatusColumn, types, wip/);
+  }
+});
+
+test('config: blank noStatusColumn falls back to the default with a warning', () => {
+  const c = parseConfig('noStatusColumn: "  "\n');
+  assert.equal(c.noStatusColumn, 'No status');
+  assert.match(c.warnings[0], /noStatusColumn must be text/);
+});
+
+test('config: a key with no value means the default, without a warning', () => {
+  for (const key of ['types', 'wip', 'columns', 'noStatusColumn']) {
+    const c = parseConfig(`${key}:\n`);
+    assert.deepEqual(c.warnings, [], key);
+    assert.deepEqual({ ...c, warnings: [] }, parseConfig(''), key);
+  }
+});
+
+test('config: a null column entry is skipped with a warning, the rest is kept', () => {
+  const c = parseConfig('columns: [a, null, b]\n');
+  assert.deepEqual(c.columns, ['a', 'b']);
+  assert.equal(c.warnings.length, 1);
+  assert.match(c.warnings[0], /a column must be text, e\.g\. columns: \[todo, doing, done\]/);
+});
+
 test('type colors: config wins, then built-in list, else none; case and spaces ignored', () => {
   assert.equal(typeColor('Bug ', {}), 'red');
   assert.equal(typeColor('defect', {}), 'red');

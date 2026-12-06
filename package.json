@@ -1,6 +1,6 @@
 {
   "name": "markanban",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Kanban over a folder of markdown",
   "keywords": [
     "kanban",
@@ -38,7 +38,8 @@
     "lint": "biome lint && markdownlint-cli2 && fallow dead-code && fallow dupes --fail-on-issues",
     "check": "npm test",
     "start": "node src/cli.ts",
-    "demo": "node src/demo.ts"
+    "demo": "node src/demo.ts",
+    "test:e2e": "playwright test"
   },
   "license": "MIT",
   "dependencies": {
@@ -46,6 +47,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
+    "@playwright/test": "1.65.2",
     "@types/node": "^26.6.6",
     "fallow": "3.42.0",
     "markdownlint": "0.42.1",

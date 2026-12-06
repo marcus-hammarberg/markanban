@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { symlinkSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, readdir, realpath, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { attachmentName, createStorage, pollFolder } from './storage.ts';
@@ -77,7 +78,7 @@ test('attachments: a folder per card, never overwritten, only one level deep', a
   assert.deepEqual((await readdir(path.join(dir, 'fix-bug'))).filter((f) => f.startsWith('.') && f !== '.DS_Store'), []);
   assert.ok(!(await readdir(path.join(dir, 'fix-bug'))).includes('big.bin'));
 
-  for (const [card, file] of [['fix-bug.md', '../fix-bug.md'], ['fix-bug.md', '.DS_Store'], ['fix-bug.md', 'sub/x'], ['../x.md', 'a'], ['fix-bug.md', '..']]) {
+  for (const [card, file] of [['fix-bug.md', '../fix-bug.md'], ['fix-bug.md', '.DS_Store'], ['fix-bug.md', 'sub/x'], ['../x.md', 'a'], ['fix-bug.md', '..'], ['fix-bug.md', 'a\u0000.png'], ['fix-bug.md', 'a\nb.png']]) {
     await assert.rejects(s.readAttachment(card, file), /Invalid/, `${card} ${file}`);
   }
 });
@@ -198,4 +199,86 @@ test('pollFolder: sees lane cards and their attachments, ignores other lane file
   await writeFile(path.join(dir, 'backend', 'c.md'), 'new lane');
   await settle();
   assert.ok(changes > again, 'a new lane is noticed');
+});
+
+// Symlinks inside the board must not lead outside it (names are validated, so the real path is checked too).
+const noLinks = process.platform === 'win32' && 'symlinks need privileges on Windows';
+async function linked() {
+  const base = await realpath(await mkdtemp(path.join(tmpdir(), 'markanban-link-')));
+  const board = path.join(base, 'board');
+  const outside = path.join(base, 'outside');
+  await mkdir(board);
+  await mkdir(outside);
+  await writeFile(path.join(outside, 'secret.md'), 'SECRET');
+  await writeFile(path.join(outside, 'secret.txt'), 'SECRET');
+  await writeFile(path.join(board, 'a.md'), 'A');
+  return { base, board, outside, store: createStorage(board) };
+}
+const refused = { status: 400 };
+const same = async (f: string, text = 'SECRET') => assert.equal(await readFile(f, 'utf8'), text);
+
+test('symlinked lane folder to outside: read, write, create and move are refused', { skip: noLinks }, async () => {
+  const { board, outside, store } = await linked();
+  symlinkSync(outside, path.join(board, 'evil'));
+  await assert.rejects(store.read('evil/secret.md'), refused);
+  await assert.rejects(store.write('evil/x.md', 'x'), refused);
+  await assert.rejects(store.write('evil/y.md', 'x', { create: true }), refused);
+  await assert.rejects(store.write('evil/secret.md', 'pwned'), refused);
+  await assert.rejects(store.move('a.md', 'evil/a.md'), refused);
+  await assert.rejects(store.move('evil/secret.md', 'secret.md'), refused);
+  assert.deepEqual((await readdir(outside)).sort(), ['secret.md', 'secret.txt']);
+  await same(path.join(outside, 'secret.md'));
+  assert.equal(await readFile(path.join(board, 'a.md'), 'utf8'), 'A');
+});
+
+test('symlinked card file to outside: read and write are refused, the target is untouched', { skip: noLinks }, async () => {
+  const { board, outside, store } = await linked();
+  symlinkSync(path.join(outside, 'secret.md'), path.join(board, 'link.md'));
+  await assert.rejects(store.read('link.md'), refused);
+  await assert.rejects(store.write('link.md', 'pwned'), refused);
+  await same(path.join(outside, 'secret.md'));
+});
+
+test('dangling symlink card pointing outside: write is refused, nothing is created', { skip: noLinks }, async () => {
+  const { board, outside, store } = await linked();
+  symlinkSync(path.join(outside, 'new.md'), path.join(board, 'dangling.md'));
+  await assert.rejects(store.write('dangling.md', 'x'), refused);
+  await assert.rejects(store.write('dangling.md', 'x', { create: true }), refused);
+  assert.equal((await readdir(outside)).includes('new.md'), false);
+});
+
+test('symlinked attachment folder to outside: list, read and upload are refused', { skip: noLinks }, async () => {
+  const { board, outside, store } = await linked();
+  symlinkSync(outside, path.join(board, 'a'));
+  await assert.rejects(store.listAttachments('a.md'), refused);
+  await assert.rejects(store.readAttachment('a.md', 'secret.txt'), refused);
+  await assert.rejects(store.writeAttachment('a.md', 'x.txt', [Buffer.from('x')]), refused);
+  assert.deepEqual((await readdir(outside)).sort(), ['secret.md', 'secret.txt']);
+});
+
+test('a board folder reached through a symlink, and a symlink pointing inside the board, work', { skip: noLinks }, async () => {
+  const { base, board, store } = await linked();
+  const viaLink = createStorage(path.join(base, 'board-link'));
+  symlinkSync(board, path.join(base, 'board-link'));
+  await viaLink.write('b.md', 'B');
+  assert.equal(await viaLink.read('a.md'), 'A');
+  await mkdir(path.join(board, 'real'));
+  await writeFile(path.join(board, 'real', 'c.md'), 'C');
+  symlinkSync(path.join(board, 'real'), path.join(board, 'alias'));
+  assert.equal(await store.read('alias/c.md'), 'C');
+  await store.write('alias/d.md', 'D');
+  assert.equal(await readFile(path.join(board, 'real', 'd.md'), 'utf8'), 'D');
+});
+
+test('concurrent writes of one card use separate temp files and leave none behind', async () => {
+  const { board, store } = await linked();
+  await Promise.all(Array.from({ length: 20 }, (_, i) => store.write('a.md', `v${i}`)));
+  assert.deepEqual(await readdir(board), ['a.md']);
+});
+
+test('a failed write removes its temp file', async () => {
+  const { board, store } = await linked();
+  await mkdir(path.join(board, 'dir.md')); // rename of a file over a directory fails
+  await assert.rejects(store.write('dir.md', 'x'));
+  assert.deepEqual(await readdir(board), ['a.md', 'dir.md']);
 });

@@ -224,3 +224,10 @@ body.replaying .card:hover { box-shadow: var(--shadow); }
 .swatch { width: 10px; height: 10px; border-radius: 2px; background: var(--swatch); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 body.stats-open .filters, body.stats-open #replay-start, body.stats-open #stats-start, body.stats-open .topbar .toggle, body.replaying #stats-start { display: none; }
+
+/* The card's body changed in the folder while the dialog was open (see SPEC: Editing conflicts). */
+.conflict { border: var(--panel-border-width) solid var(--warn); border-left-width: 4px; border-radius: var(--radius-sm); padding: 8px 12px; margin: 8px 0; }
+.conflict p { margin: 0 0 6px; }
+.conflict pre { white-space: pre-wrap; max-height: 12em; overflow: auto; font-family: var(--font-mono); background: var(--field-bg); padding: 6px; border-radius: var(--radius-sm); }
+.conflict-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.conflict[hidden] { display: none; }

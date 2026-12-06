@@ -110,6 +110,7 @@ Lanes are made and renamed in Finder or Explorer, not on the board. Boards witho
 - **Keyboard**: Tab to a card, Enter opens it, Alt+↑/↓ moves it up or down, Alt+←/→ moves it to the next column.
 - **Create** a card with the **+** in a column header. It becomes a new file named after its heading.
 - **Edit** by clicking a card: change its fields and text, then **Save** (or press Ctrl/⌘+Enter).
+  If someone changes the card's text in the folder while you're editing it, a banner says so. Your text stays put; you can look at theirs, discard yours, or save yours anyway.
 - **Link** to a card with the 🔗 in its dialog: it copies an address (like `http://localhost:4242/#card=fix-login-bug.md`) that opens the card. Teammates need to use the same port.
 - **Comment** in the Comments section at the bottom of the card (collapsed until you open it, with the number of comments shown). Comments are saved in the card file.
 - **Attach files** in the Attachments section of the card: **Add file**, drop a file on the card, or paste one (a screenshot, say). See [Attachments](#attachments).

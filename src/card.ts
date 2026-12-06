@@ -1,7 +1,7 @@
 // A card is a markdown file: optional YAML front-matter, a body, and an optional
 // trailing "## Changelog" section. All edits are targeted text edits so whatever
 // the user wrote (comments, key order, unknown fields, line endings) survives.
-import { parseDocument, isSeq, type YAMLSeq, type Document } from 'yaml';
+import { parseDocument, isMap, isScalar, isSeq, Document, type Pair, type Node, type YAMLSeq } from 'yaml';
 
 const KNOWN = ['heading', 'status', 'type', 'assignee', 'tags', 'created', 'archived', 'rank'] as const;
 const EDITABLE = ['heading', 'status', 'type', 'assignee', 'tags'];
@@ -42,7 +42,7 @@ export interface Change {
 }
 
 // File layout: [front-matter] body [## Comments] [## Changelog] — the last two are optional.
-interface Parts { eol: string; head: string; fm: string | null; body: string; comments: string | null; log: string | null }
+interface Parts { bom: string; eol: string; head: string; fm: string | null; body: string; comments: string | null; log: string | null }
 
 const lastHeading = (text: string, re: RegExp) => {
   let idx = -1;
@@ -51,8 +51,11 @@ const lastHeading = (text: string, re: RegExp) => {
 };
 
 function split(raw: string): Parts {
-  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
-  const text = raw.replace(/\r\n/g, '\n');
+  // Mixed endings: the majority wins, so one stray CRLF doesn't convert the whole file (a tie stays LF).
+  const crlf = raw.split('\r\n').length - 1;
+  const eol = crlf > raw.split('\n').length - 1 - crlf ? '\r\n' : '\n';
+  const bom = raw.startsWith('\uFEFF') ? '\uFEFF' : ''; // a UTF-8 BOM is the user's byte order mark: kept first in the file
+  const text = raw.slice(bom.length).replace(/\r\n/g, '\n');
   let fm: string | null = null;
   let rest = text;
   if (text.startsWith('---\n')) {
@@ -67,6 +70,7 @@ function split(raw: string): Parts {
   const beforeLog = logAt < 0 ? rest : rest.slice(0, logAt);
   const commentsAt = lastHeading(beforeLog, /^## Comments[ \t]*$/gm);
   return {
+    bom,
     eol,
     head: text.slice(0, text.length - rest.length),
     fm,
@@ -159,17 +163,66 @@ const checkHeading = (h: string) => { if (/[\r\n]/.test(h)) throw new Error('Hea
 
 const normBody = (b: string) => b.replace(/\r\n/g, '\n').trimEnd();
 
+// A new scalar as YAML text. Plain only if YAML 1.1 readers agree it is a string (`yes`, `off`, `1_000` get quoted).
+function scalar(value: unknown): string {
+  const plain = new Document(value).toString({ lineWidth: 0 }).trimEnd();
+  const as11 = typeof value === 'string' ? parseDocument(plain, { version: '1.1' }).toJS() : value;
+  return typeof as11 === 'boolean' || typeof as11 === 'number' && typeof value === 'string'
+    ? new Document(value, { version: '1.1' }).toString({ lineWidth: 0 }).trimEnd()
+    : plain;
+}
+
+function pairText(key: string, value: unknown): string {
+  if (!isSeq(value)) return `${key}: ${scalar(value)}\n`;
+  const d = new Document();
+  d.set(key, value);
+  return d.toString({ lineWidth: 0, flowCollectionPadding: false });
+}
+
+/**
+ * Set (or with null, delete) one top-level key by splicing the front-matter text, so every line it
+ * doesn't touch stays byte-for-byte. `src` is the block's lines, each ending in "\n".
+ * A single-line scalar gets just its value replaced (key spacing and inline comment stay); anything
+ * else (collection, multi-line or empty value) has its whole lines replaced. New keys go last.
+ */
+function spliceKey(src: string, key: string, value: unknown): string {
+  const doc = parseDocument(src);
+  if (doc.contents != null && !(isMap(doc.contents) && !doc.contents.flow)) throw new Error('Front-matter must be a block of key: value lines');
+  const pair = (doc.contents?.items as Pair<Node, Node | null>[] | undefined)?.find((p) => isScalar(p.key) && p.key.value === key);
+  let out: string;
+  if (!pair) out = value == null ? src : src + pairText(key, value);
+  else {
+    const v = pair.value;
+    const old = v?.range ? src.slice(v.range[0], v.range[1]) : '';
+    const text = value == null || isSeq(value) ? '' : scalar(value);
+    if (v?.range && isScalar(v) && old && !old.includes('\n') && text && !text.includes('\n')) {
+      out = src.slice(0, v.range[0]) + text + src.slice(v.range[1]);
+    } else {
+      const start = src.lastIndexOf('\n', pair.key!.range![0] - 1) + 1;
+      let end = v?.range?.[1] ?? pair.key!.range![1];
+      while (end > start && src[end - 1] === '\n') end--;
+      end = src.indexOf('\n', end) + 1;
+      out = src.slice(0, start) + (value == null ? '' : pairText(key, value)) + src.slice(end);
+    }
+  }
+  const check = parseDocument(out);
+  const got = check.errors.length ? Symbol('invalid') : check.get(key);
+  const want = isSeq(value) ? value.toJSON() : value ?? undefined;
+  if (JSON.stringify(isSeq(got) ? got.toJSON() : got) !== JSON.stringify(want)) throw new Error(`Could not write "${key}" into the front-matter`);
+  return out;
+}
+
 /** Apply a UI change to a file's text. Returns the new text (unchanged if nothing changed). */
 export function applyChange(raw: string, change: Change, who: string, now: string): string {
   const p = split(raw);
   const { doc, error, data } = readDoc(p.fm);
   if (error) throw new Error(`Front-matter is not valid YAML: ${error}`);
   const log: string[] = [];
+  let fm = p.fm ? `${p.fm}\n` : '';
   let docChanged = false;
   const record = (field: string, from: unknown, to: unknown) => log.push(`- ${now} ${who} ${field}: ${fmt(from)} → ${fmt(to)}`);
-  const setKey = (doc: Document, key: string, value: unknown) => {
-    if (value == null) doc.delete(key);
-    else doc.set(key, value);
+  const setKey = (key: string, value: unknown) => {
+    fm = spliceKey(fm, key, value);
     docChanged = true;
   };
 
@@ -186,11 +239,11 @@ export function applyChange(raw: string, change: Change, who: string, now: strin
       if (value !== null) checkHeading(value);
       const old = str(data.heading) ?? h1(p.body);
       if (value === old || value === null) {
-        if (value === null && doc.has('heading')) { record(key, data.heading, null); setKey(doc, key, null); }
+        if (value === null && doc.has('heading')) { record(key, data.heading, null); setKey(key, null); }
         continue;
       }
       if (!doc.has('heading') && h1(p.body) !== null) p.body = p.body.replace(/^# +.+$/m, () => `# ${value}`);
-      else setKey(doc, key, value);
+      else setKey(key, value);
       record(key, old, value);
       continue;
     }
@@ -206,17 +259,17 @@ export function applyChange(raw: string, change: Change, who: string, now: strin
         next = node;
       }
       record(key, toTags(data.tags), tags);
-      setKey(doc, key, next);
+      setKey(key, next);
       continue;
     }
 
     if (fmt(value) === fmt(data[key])) continue;
     record(key, data[key], value);
-    setKey(doc, key, value);
+    setKey(key, value);
   }
 
-  if (change.archive === true && !data.archived) { record('archived', null, now); setKey(doc, 'archived', now); }
-  if (change.archive === false && data.archived) { record('archived', data.archived, null); setKey(doc, 'archived', null); }
+  if (change.archive === true && !data.archived) { record('archived', null, now); setKey('archived', now); }
+  if (change.archive === false && data.archived) { record('archived', data.archived, null); setKey('archived', null); }
 
   let comments = p.comments;
   if (change.comment !== undefined) {
@@ -233,17 +286,19 @@ export function applyChange(raw: string, change: Change, who: string, now: strin
     log.push(`- ${now} ${who} attachment: added ${change.attachment}`);
   }
 
-  if (change.rank !== undefined && data.rank !== change.rank) setKey(doc, 'rank', change.rank);
+  if (change.rank !== undefined && data.rank !== change.rank) setKey('rank', change.rank);
 
   if (!log.length && !docChanged) return raw;
   // The atomic write replaces the file, which resets its birthtime. Keep the date in the file instead.
-  if (change.created && !data.created) setKey(doc, 'created', change.created);
+  if (change.created && !data.created) setKey('created', change.created);
 
   let head = p.head;
   if (docChanged) {
-    const empty = (doc.contents as { items?: unknown[] } | null)?.items?.length === 0 || doc.contents == null;
-    head = empty ? '' : `---\n${String(doc)}---\n`;
+    // The closing `---` line as written; a block left with nothing in it (no keys, no comments) is removed.
+    const close = p.fm === null ? '---\n' : p.head.slice(p.head.lastIndexOf('\n', p.head.length - 2) + 1);
+    head = fm.trim() ? `---\n${fm}${close}` : '';
   }
+  head = p.bom + head;
   const eol = (out: string) => (p.eol === '\n' ? out : out.replace(/\n/g, p.eol));
   // Front-matter-only change (rank): leave the rest of the file exactly as it was.
   if (!log.length) return eol(head + p.body + (p.comments ?? '') + (p.log ?? ''));

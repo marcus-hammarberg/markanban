@@ -385,3 +385,121 @@ test('API: stats are computed by the server from the changelogs', async (t) => {
   assert.equal(created.fromCreated, true);
   assert.deepEqual(created.leadTime.points.map((p: { name: string }) => p.name), ['bug.md'], 'created on the board: card: created counts');
 });
+
+test('hardening: bad encoding, control characters and broken config give 400, not 500', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'markanban-'));
+  await writeFile(path.join(dir, 'a.md'), '# A\n');
+  const server = createServer(createStorage(dir), 'tester');
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const port = (server.address() as AddressInfo).port;
+  const base = `http://localhost:${port}`;
+  const json = { 'content-type': 'application/json' };
+  const noLeak = (body: { error: string }) => assert.ok(!body.error.includes(dir), 'no absolute path in the error');
+
+  for (const [method, url] of [['PATCH', '/api/cards/%E0.md'], ['POST', '/api/cards/%E0.md/attachments?name=x'], ['GET', '/api/cards/a.md/attachments/%E0']]) {
+    const res = await fetch(base + url, { method, headers: { ...json, 'x-markanban': '1' }, body: method === 'GET' ? undefined : '{}' });
+    assert.equal(res.status, 400, `${method} ${url}`);
+    noLeak(await res.json());
+  }
+  for (const url of ['/api/cards/a.md/attachments/a%00.png']) {
+    const res = await fetch(base + url);
+    assert.equal(res.status, 400, url);
+    noLeak(await res.json());
+  }
+
+  const broken = 'columns: [unclosed\n  : :\n';
+  await writeFile(path.join(dir, '.markanban.yml'), broken);
+  const res = await fetch(`${base}/api/config/columns`, { method: 'PUT', headers: json, body: JSON.stringify({ columns: ['a'] }) });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.match(body.error, /not valid YAML/);
+  noLeak(body);
+  assert.equal(await readFile(path.join(dir, '.markanban.yml'), 'utf8'), broken, 'config left untouched');
+});
+
+test('Host check: only localhost, 127.0.0.1 and [::1] are answered', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'markanban-'));
+  const server = createServer(createStorage(dir), 'tester');
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const port = (server.address() as AddressInfo).port;
+  const status = (host?: string) => new Promise<number | undefined>((resolve, reject) =>
+    http.get({ host: '127.0.0.1', port, path: '/api/board', headers: host === undefined ? {} : { host }, setHost: false },
+      (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject));
+  for (const host of ['localhost.evil.com', '127.0.0.1.nip.io']) assert.equal(await status(host), 403, host);
+  assert.notEqual(await status(undefined), 200, 'no Host header is refused (Node itself answers 400)');
+  for (const host of [`[::1]:${port}`, `localhost:${port}`, `127.0.0.1:${port}`]) assert.equal(await status(host), 200, host);
+});
+
+test('refusals: non-JSON writes are 415, uploads need X-Markanban: 1, missing cards are 404 for lane and place', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'markanban-'));
+  await writeFile(path.join(dir, 'a.md'), '# A\n');
+  const server = createServer(createStorage(dir), 'tester');
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  const send = (method: string, url: string, body: unknown, headers: Record<string, string>) =>
+    fetch(base + url, { method, headers, body: JSON.stringify(body) }).then((r) => r.status);
+  const text = { 'content-type': 'text/plain' };
+  const json = { 'content-type': 'application/json' };
+
+  assert.equal(await send('POST', '/api/cards', { heading: 'x' }, text), 415);
+  assert.equal(await send('PUT', '/api/config/columns', { columns: ['a'] }, text), 415);
+  const upload = (headers: Record<string, string>) => fetch(`${base}/api/cards/a.md/attachments?name=x.txt`, { method: 'POST', headers, body: 'x' }).then((r) => r.status);
+  assert.equal(await upload({ 'x-markanban': '0' }), 403);
+  assert.equal(await upload({}), 403);
+  assert.equal(await send('PATCH', '/api/cards/missing.md', { lane: null }, json), 404);
+  assert.equal(await send('PATCH', '/api/cards/missing.md', { place: { before: null } }, json), 404);
+  assert.deepEqual(await readdir(dir), ['a.md']);
+});
+
+test('API: a body edit from a stale copy is refused (409) with the current body; other changes never conflict', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'markanban-'));
+  await writeFile(path.join(dir, 'a.md'), '---\nstatus: todo\n---\n# A\n\nOriginal\n');
+  const server = createServer(createStorage(dir), 'tester');
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  const call = (method: string, url: string, body?: unknown) =>
+    fetch(base + url, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const card = async () => (await (await call('GET', '/api/board')).json()).cards.find((c: { name: string }) => c.name === 'a.md');
+
+  const opened = await card(); // the dialog opens here
+  assert.equal(typeof opened.bodyVersion, 'string');
+  // Comments, field changes and moves don't touch the body, so they don't make the dialog's copy stale.
+  await call('PATCH', '/api/cards/a.md', { comment: 'Hi' });
+  await call('PATCH', '/api/cards/a.md', { fields: { status: 'doing' } });
+  assert.equal((await card()).bodyVersion, opened.bodyVersion);
+  // Someone edits the body in the folder while the dialog is open.
+  const file = path.join(dir, 'a.md');
+  await writeFile(file, (await readFile(file, 'utf8')).replace('Original', 'Theirs'));
+  const before = await readFile(file, 'utf8');
+
+  const res = await call('PATCH', '/api/cards/a.md', { body: '# A\n\nMine\n', fields: { assignee: 'me' }, bodyVersion: opened.bodyVersion });
+  assert.equal(res.status, 409);
+  const data = await res.json();
+  assert.match(data.error, /changed/);
+  assert.match(data.current.body, /Theirs/);
+  assert.equal(await readFile(file, 'utf8'), before, 'nothing written, fields included');
+
+  // Saving on top of their version, knowingly, works.
+  assert.equal((await call('PATCH', '/api/cards/a.md', { body: '# A\n\nMine\n', bodyVersion: data.current.bodyVersion })).status, 200);
+  assert.match(await readFile(file, 'utf8'), /\nMine\n[\s\S]*body: edited/);
+  // Same text as on disk: nothing to lose, no conflict.
+  assert.equal((await call('PATCH', '/api/cards/a.md', { body: '# A\n\nMine\n', bodyVersion: 'stale' })).status, 200);
+});
+
+test('API: concurrent changes to one card are applied one after another, none lost', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'markanban-'));
+  await writeFile(path.join(dir, 'a.md'), '# A\n');
+  const server = createServer(createStorage(dir), 'tester');
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  const comment = (text: string) => fetch(`${base}/api/cards/a.md`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ comment: text }) });
+  const results = await Promise.all(Array.from({ length: 8 }, (_, i) => comment(`c${i}`)));
+  assert.deepEqual(results.map((r) => r.status), Array(8).fill(200));
+  const text = await readFile(path.join(dir, 'a.md'), 'utf8');
+  for (let i = 0; i < 8; i++) assert.match(text, new RegExp(`\\nc${i}\\n`));
+});

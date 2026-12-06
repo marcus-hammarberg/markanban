@@ -61,7 +61,7 @@ Users get logged out after 5 minutes.
 | `rank` | Number: the card's position in its column (lower = higher up = more important). Managed by the board, hidden on the card, never logged. See Card order. |
 
 - **No `changed` field.** "Last changed" is displayed from file mtime.
-- **Unknown fields** (e.g. `priority`, `due`) are preserved untouched — comments and key order too — and shown as read-only `key: value` chips.
+- **Unknown fields** (e.g. `priority`, `due`) are preserved untouched and shown as read-only `key: value` chips. Front-matter edits are byte-for-byte: Markanban changes only the line(s) of the key it sets (a one-line value keeps its key spacing and inline `# comment`), adds new keys as the last line and removes a cleared key's lines; every other line, comment and key order stays exactly as written.
 
 ### New cards (via UI)
 
@@ -112,6 +112,8 @@ types:                    # optional: type → color, see Type colors
 wip:                      # optional: column → WIP limit, see WIP limits
   doing: 3
 ```
+
+A key with no value (`types:`) means the default, without a warning.
 
 ## UI (v1)
 
@@ -200,6 +202,9 @@ wip:
 - It also polls every 3 seconds (card, attachment and config file names, sizes and mtimes; no contents), because synced folders (Drive for desktop, SMB shares) often fire no file events for remote changes. Always on, no flag. A failed poll (share briefly unreachable) is skipped, never an error.
 - A card file that can't be read (permissions, etc.) is left out of the board with a warning; it never fails the whole board. A file that vanishes mid-listing is skipped silently.
 - Every write re-reads the file from disk and applies only the targeted change (one field, or append one changelog line). Never write back a stale full copy.
+- Writes run one at a time on the server, so two requests (two tabs, a double click) never edit the same old copy.
+- The dialog sends only the fields the user changed, so field edits can't undo someone else's. The body is the one full replacement: each card in `/api/board` has a `bodyVersion` (a hash of its body only, so comments, field changes and moves never make it stale), and a body save sends the version it started from. If the body in the folder changed since, the server writes nothing (fields included) and answers 409 with the current body and its version. Same text as on disk is never a conflict.
+- In the dialog, the conflict shows as a banner above the body, the user's text kept in place: "This card was changed in the folder while you were editing." with *Show their version* (read-only, to copy from), *Discard mine and reload* and *Save mine anyway* (saves again with their version as the base; the changelog logs `body: edited` as usual). A live update that changes the open card's body shows the same banner before Save, if the user has edited the body; an untouched body just follows the folder.
 
 ### Theming
 
@@ -369,8 +374,8 @@ Every file in a sibling folder named after the card file is an attachment: `fix-
 - Runtime dependency: `yaml` (Document API, preserves comments/order). Dev: `typescript`.
 - Server: `node:http`, `fs.watch` + polling, SSE. Frontend: plain HTML/CSS/JS, native drag & drop, no framework.
 - Storage module with exactly eight operations: `list`, `read`, `write`, `move`, `watch`, and `listAttachments`, `readAttachment`, `writeAttachment`. No other abstraction.
-- Security: bind to `127.0.0.1` only. All file paths resolved and verified to be inside the board folder (no `../` escape). JSON writes require `application/json`, uploads require the `X-Markanban: 1` header (both force a CORS preflight, which is never answered). Attachments are served with `nosniff` and `CSP: sandbox`; only safe image types inline.
-- Preserve line endings (CRLF on Windows). macOS primary; Linux/Windows should work via Node.
+- Security: bind to `127.0.0.1` only. All file paths resolved and verified to be inside the board folder: no `../` escape, and no symlink whose real path is outside it (a board folder that is itself a symlink works). JSON writes require `application/json`, uploads require the `X-Markanban: 1` header (both force a CORS preflight, which is never answered). Attachments are served with `nosniff` and `CSP: sandbox`; only safe image types inline.
+- Preserve line endings (CRLF on Windows). A file with mixed endings is written with the one most of its lines use. macOS primary; Linux/Windows should work via Node.
 
 ## Shared folders
 
@@ -389,24 +394,24 @@ Sharing a board = putting the folder in a sync client's folder (Google Drive for
 
 **Controls.** Three selects above the charts: start column, end column, and type (all types, each type, or "No type", options as in the board's filter row). They are view choices, not board facts, so nothing goes in `.markanban.yml`. The browser sends them (`GET /api/stats?start=doing&end=done&type=bug`; columns by their label as shown on the board, `type=` empty means cards without a type, no `type` means all); the server computes every series in tested code (`src/stats.ts`) and the browser only draws it (`public/charts.js`). Defaults: start = the second status column (the first on a board of two), end = the last. An unknown column or unreadable date falls back to the default with a warning naming the valid values.
 
-**Date range.** Two date inputs shared by all charts, default the last 12 weeks (clipped to the first event), sent as `&from=…&to=…`. Lead time shows cards that finished in the range, and its percentiles use only those; throughput and WIP show the periods and days in the range. Days, weeks and months follow the server's local time zone; the changelog stays UTC.
+**Date range.** Two date inputs shared by all charts, default the last 12 weeks (clipped to the first event), sent as `&from=…&to=…`. Lead time shows cards that finished in the range, and its percentiles use only those; throughput and WIP show the periods and days in the range. Days, weeks and months follow the server's local time zone; the changelog stays UTC. The end date is capped at today, with a warning (the date inputs don't offer later days): days that haven't happened have no WIP or throughput to show.
 
 **Started and finished.** Column order is the board's normal order.
 
 - A card has *started* the first time it enters the start column or any column after it, and has *finished* the first time it enters the end column or any column after it. Skipping the start column still counts as starting.
-- Rework: lead time runs from the first start to the last finish, and throughput counts the card once, when it last finished. A card moved back out of the finished range is unfinished again.
+- Rework: lead time runs from the first start to the last finish, and throughput counts the card once, when it last finished. A card moved back out of the finished range is unfinished again (done means done): it leaves past lead time and throughput until it finishes again, so earlier charts can change. The dashboard says how many cards that finished in the range have since been reopened.
 - Only logged moves count: status changes in the changelog, and the column a card was made in when it has a `card: created` line. A card with no logged move across a boundary (e.g. hand-made straight into `done`, or moved there outside the UI) is left out of lead time and throughput, and the dashboard shows how many were left out. It still counts in today's WIP by its current column.
 - An end column that isn't after the start column returns a warning and empty charts; never swapped.
 
 **Card created.** The start select also offers *Card created* (first, italic, set apart from the real columns), so lead time can run from the moment a card existed: the customer's view, waiting included. It is a start option only: never an end column or a WIP checkbox (no card stays in it).
 
-- Its time is the `card: created` changelog line, else the `created` field. Never the file birthtime (sync clients and copies reset it): a finished card with neither has no creation time, so it is left out of lead time (still in throughput, which depends on the end column only), and the dashboard says how many. If a logged move comes earlier (a hand-edited `created`), the earliest counts, so lead time is never negative.
+- Its time is the `card: created` changelog line, else the `created` field. Never the file birthtime (sync clients and copies reset it): a finished card with neither has no creation time, so it is left out of lead time (still in throughput, which depends on the end column only), and the dashboard says how many of the cards that finished in the range were left out. If a logged move comes earlier (a hand-edited `created`), the earliest counts, so lead time is never negative.
 - Nothing is written to card files; the event exists only in the Stats dataset. A hand-made card gets its `created` field on its first edit on the board.
 - The browser sends it as `created=1` instead of a `start` label, so a real column named "Card created" still works. WIP ticks every column before the end column by default.
 
 **Charts.** Hand-written inline SVG in `public/`, no chart library (keeps `yaml` the only runtime dependency); colors from theme tokens. The server returns the points and percentiles. If hand-drawn charts prove painful, the fallback is one plain-JS library served from `node_modules` (uPlot or Chart.js), not a React one.
 
-- Lead time: scatter, x = finish date, y = days, horizontal p50 and p85 lines. Percentiles snap to a real value: `sorted[floor(N × p)]`. Hover shows the card heading, click opens the card.
+- Lead time: scatter, x = finish date, y = days, horizontal p50 and p85 lines. Percentiles are nearest-rank: the `ceil(N × p)`th smallest value, so "85% of cards finished within p85 days" holds exactly (with 20 cards, p85 is the 17th value). Hover shows the card heading, click opens the card.
 - Throughput: bars per day, ISO week (Monday start) or calendar month, chosen next to the chart (default week, sent as `&per=day|week|month`, remembered like the other choices). A week or month cut by the date range is marked partial; an unknown `per` falls back to week with a warning.
 - WIP: stacked bars per day, one segment per column, for the columns ticked in the WIP chart's own checkboxes (all columns in board order; starts ticked from the start column up to, not including, the end column). A card counts in the column it was in at the end of the day; archived cards drop out when archived. Segment colors cycle through the existing `--type-<color>` tokens in column order, so every theme already covers them.
 - Not included: windowed percentiles, CFD, flow efficiency, forecasting.

@@ -17,11 +17,25 @@ Markanban is kanban over a folder of markdown. `SPEC.md` is the source of truth 
 ## Workflow
 
 - New features are designed into `SPEC.md` first. A "Proposed" section is a plan, not a task: build it only when the user asks.
-- Test-first for logic in `src/` (`node:test`, `npm test`; one file: `node --test src/card.test.ts`). Every rule that can lose or corrupt user data gets a test.
+- Test-first, red before green: see Testing below. Every rule that can lose or corrupt user data gets a test.
 - Trunk-based: changes are committed straight to `main`. `npm run check` (lint, type check of `src/` including tests via `tsconfig.check.json`, tests) must pass before pushing (`npm test` runs lint and the type check first via `pretest`; for a fast loop run one file with `node --test`); the pre-push hook in `.githooks/` runs it, and the pre-commit hook there bumps the patch version on every commit to `main` (enable both once per clone: `git config core.hooksPath .githooks`). The Check workflow runs it again on every push to `main` on Linux, macOS and Windows, Node 22.18 and 24, then smoke-tests the built `dist/` (what `npx` runs). Dependabot proposes weekly npm and action updates.
 - `npm run lint` is part of that: Biome for `src/` and `public/` (lint only, the formatter is off), markdownlint for the repo's `.md` files, and fallow for unused code (files, exports, dependencies) and duplication (config in `biome.json`, `.markdownlint-cli2.jsonc` and `.fallowrc.jsonc`). Export only what another module imports. `npx fallow health` reports complexity hotspots; it is advice, not a gate. Fix findings; silence one only with a `biome-ignore` comment that says why.
 - Check UI changes in a real browser against a scratch board folder, both light and dark theme. Leave the user's own board files as you found them.
 - Commit only when the user asks.
+
+## Testing
+
+Every change lands with the test that goes red without it (`node:test`; one file: `node --test src/card.test.ts`). Pick the level by what can break:
+
+- **Unit** (`src/<module>.test.ts`): card parsing and targeted writes, config, column order, Replay and Stats maths. For file rules, assert the exact output text, including line endings, BOM, comments and blank lines.
+- **HTTP** (`src/server.test.ts`, via `createServer` on a temp folder): every endpoint's status codes, error paths included, and the file on disk afterwards. Security rules (Host, content type, `X-Markanban`, path checks) get a refused case and an allowed case.
+- **CLI** (`src/cli.test.ts`): spawns `src/cli.ts` with `--no-open`; flags, exit codes, messages, `--export`.
+- **Stats**: `src/stats.golden.json` holds cards and expected results worked out by hand from SPEC.md, each with its derivation. Change an expected value only with a new hand derivation; a mismatch means the code or the SPEC is wrong, never the golden file by default.
+- **End-to-end** (`e2e/*.spec.ts`, Playwright, `npm run test:e2e`; first time `npx playwright install chromium`): user flows in a real browser against a fresh temp board, asserting the page and the file on disk. Any console error fails the test (allow an expected one with `allowConsole`). Not part of `npm run check`; CI runs it in its own job. A UI change gets an e2e test; keep logic out of `app.js` where the server can own it (dumb client).
+
+A new SPEC rule gets its test in the same change. `node --test --experimental-test-coverage "src/**/*.test.ts"` shows untested lines; it finds gaps, it doesn't prove behaviour.
+
+**Delegating.** Hand well-specified tests and fixes to the `test-and-fix` subagent (`.claude/agents/`, cheaper model): give it file:line, inputs → expected, and the files it owns. Parallel agents get disjoint files. Read their diffs before committing; design decisions and SPEC changes stay with the main agent and the user.
 
 ## Gotchas
 

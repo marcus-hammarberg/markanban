@@ -43,8 +43,8 @@ function nextPeriod(start: string, per: Period) {
   return dayOf(new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime());
 }
 
-/** Percentile snapped to a real value: sorted[floor(N × p)]. */
-const percentile = (sorted: number[], p: number) => sorted[Math.floor(sorted.length * p)];
+/** Nearest rank: the smallest value with at least p of the cards at or below it ("85% finished within p85 days"). */
+const percentile = (sorted: number[], p: number) => sorted[Math.ceil(sorted.length * p) - 1];
 
 /** The step in force at time t (the last one at or before t), or null before the card exists. */
 function stepAt(steps: Step[], t: number): Step | null {
@@ -83,6 +83,10 @@ export function stats(cards: StatsCard[], current: (string | null)[], config: { 
   };
   let from = date('from', q.from, defaultFrom);
   let to = date('to', q.to, today);
+  if (to > today) {
+    warnings.push(`to date ${to} is after today, using ${today}`); // the future has no WIP or throughput yet
+    to = today;
+  }
   if (from > to) {
     warnings.push(`from date ${from} is after to date ${to}, using the last 12 weeks`);
     [from, to] = [defaultFrom, today];
@@ -97,7 +101,7 @@ export function stats(cards: StatsCard[], current: (string | null)[], config: { 
   const s = fromCreated ? 0 : start === undefined ? -1 : labels.indexOf(start);
   const e = end === undefined ? -1 : labels.indexOf(end);
   const result = {
-    columns, start, end, fromCreated, from, to, per, warnings, excluded: 0, noCreated: 0,
+    columns, start, end, fromCreated, from, to, per, warnings, excluded: 0, noCreated: 0, reopened: 0,
     leadTime: { points: [] as { name: string; heading: string; finished: number; days: number }[], p50: null as number | null, p85: null as number | null },
     throughput: [] as { period: string; count: number; partial: boolean }[], // period = its first day
     wip: { days: [] as string[], columns: [] as { label: string; counts: number[] }[], ticked: [] as string[] },
@@ -119,19 +123,24 @@ export function stats(cards: StatsCard[], current: (string | null)[], config: { 
   for (const card of chosen) {
     const { steps, logged } = timelines.get(card.name)!;
     const r = (step: Step) => rank.get(step.status)!;
-    if (r(steps.at(-1)!) < e) continue; // not finished now (never, or reopened)
+    const finishes = steps.filter((st, i) => logged[i] && r(st) >= e && (i === 0 || r(steps[i - 1]) < e));
+    if (r(steps.at(-1)!) < e) {
+      // Not finished now. Done means done: a reopened card leaves past throughput, and the dashboard says so.
+      if (finishes.some((f) => f.at >= rangeStart && f.at < rangeEnd)) result.reopened++;
+      continue;
+    }
     // Card created: the card: created line or the created field (then steps[0] is the earliest of it
     // and the first logged move), never the birthtime.
     const created = logged[0] || !card.birthtime ? steps[0] : undefined;
     const started = fromCreated ? created : steps.find((st, i) => logged[i] && r(st) >= s);
-    const finishes = steps.filter((st, i) => logged[i] && r(st) >= e && (i === 0 || r(steps[i - 1]) < e));
     const last = finishes.at(-1);
     if (!last) { result.excluded++; continue; }
-    if (!started) result.noCreated++; // only possible from Card created: a logged finish always has a start
     finished.push({ card, at: last.at, days: started ? Math.round(((last.at - started.at) / DAY) * 10) / 10 : null });
   }
   const inRange = finished.filter((f) => f.at >= rangeStart && f.at < rangeEnd).sort((a, b) => a.at - b.at);
   const measured = inRange.flatMap((f) => (f.days === null ? [] : [{ ...f, days: f.days }]));
+  // No start only happens from Card created (a logged finish always has a start); counted like the dots: finished in range.
+  result.noCreated = inRange.length - measured.length;
   result.leadTime.points = measured.map((f) => ({ name: f.card.name, heading: f.card.heading, finished: f.at, days: f.days }));
   if (measured.length >= MIN_FOR_PERCENTILES) {
     const sorted = measured.map((f) => f.days).sort((a, b) => a - b);

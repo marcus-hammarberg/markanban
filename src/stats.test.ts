@@ -41,6 +41,18 @@ test('stats: reopened cards are unfinished; cards finished without a logged move
   assert.deepEqual(r.throughput.map((w) => w.count).reduce((a, b) => a + b), 1);
 });
 
+test('stats: reopened counts the cards that finished in the range and are now back before the end column', () => {
+  const reopened = (name: string, finished: string) => card(name, 'doing', [move(finished, 'doing', 'done'), move('2026-11-20T08:00:00Z', 'done', 'doing')]);
+  const r = run([
+    reopened('in-range.md', '2026-11-05T08:00:00Z'),
+    reopened('before-range.md', '2026-10-20T08:00:00Z'), // its finish isn't in the range: not counted
+    card('never-done.md', 'doing', [move('2026-11-05T08:00:00Z', 'todo', 'doing')]),
+    card('redone.md', 'done', [move('2026-11-05T08:00:00Z', 'doing', 'done'), move('2026-11-06T08:00:00Z', 'done', 'doing'), move('2026-11-07T08:00:00Z', 'doing', 'done')]),
+  ], { start: 'doing', end: 'done' });
+  assert.equal(r.reopened, 1);
+  assert.deepEqual(days(r).map(([n]) => n), ['redone.md'], 'finished again: counted once, at the last finish');
+});
+
 test('stats: start and end default to the second and last status columns; bad choices warn', () => {
   const cards = [card('a.md', 'done', [move('2026-11-02T08:00:00Z', 'todo', 'doing'), move('2026-11-03T08:00:00Z', 'doing', 'done')])];
   let r = run(cards);
@@ -63,7 +75,16 @@ test('stats: percentiles snap to a real value and need 5 finished cards', () => 
   let r = run(finished(4), { start: 'doing', end: 'done' });
   assert.deepEqual([r.leadTime.p50, r.leadTime.p85], [null, null]);
   r = run(finished(5), { start: 'doing', end: 'done' }); // 1, 3, 5, 7, 9 days
-  assert.deepEqual([r.leadTime.p50, r.leadTime.p85], [5, 9]); // sorted[floor(5 × 0.5)], sorted[floor(5 × 0.85)]
+  assert.deepEqual([r.leadTime.p50, r.leadTime.p85], [5, 9]); // nearest rank: the ceil(5 × 0.5) = 3rd and ceil(5 × 0.85) = 5th value
+});
+
+test('stats: percentiles are nearest-rank, so "85% finished within p85" holds exactly, also when N × p is whole', () => {
+  // 20 cards, lead times 1..20 days: 17 of 20 (85%) took 17 days or less. floor(N × p) would give 11 and 18.
+  const cards = Array.from({ length: 20 }, (_, i) => card(`c${i}.md`, 'done', [
+    move('2026-11-02T00:00:00Z', 'todo', 'doing'), move(`2026-11-${String(3 + i).padStart(2, '0')}T00:00:00Z`, 'doing', 'done'),
+  ]));
+  const r = run(cards, { start: 'doing', end: 'done' });
+  assert.deepEqual([r.leadTime.p50, r.leadTime.p85], [10, 17]); // the 10th and 17th value
 });
 
 test('stats: throughput per local Monday week by default, with weeks cut by the range marked partial', () => {
@@ -163,6 +184,12 @@ test('stats: Card created as start uses card: created, else the created field, n
   assert.deepEqual(r.warnings, []);
 });
 
+test('stats: cards left out for having no creation time are counted only when they finished in the range', () => {
+  const guess = card('guess.md', 'done', [move('2026-11-06T08:00:00Z', 'todo', 'doing'), move('2026-11-10T08:00:00Z', 'doing', 'done')], { birthtime: true });
+  assert.equal(run([guess], { fromCreated: true, end: 'done' }).noCreated, 1);
+  assert.equal(run([guess], { fromCreated: true, end: 'done', from: '2026-11-20', to: '2026-12-01' }).noCreated, 0);
+});
+
 test('statsExport: a row per logged status change, created row without from_status; archive and unlogged jumps skipped', () => {
   const rows = statsExport([
     card('b.md', 'done', [
@@ -193,4 +220,16 @@ test('statsExport: lane path kept, no status gets the label, sorted by key; issu
     ['m', 'doing', 'done', '2026-11-06T08:00:00Z'],
   ]);
   assert.ok(!('issue_type' in rows[0]) && !('labels' in rows[0]), 'empty type and tags are left out');
+});
+
+test('stats: an end date after today is capped at today with a warning, so no chart shows days that have not happened', () => {
+  const cards = [card('a.md', 'doing', [move('2026-11-02T08:00:00Z', 'todo', 'doing')])];
+  const r = run(cards, { from: '2026-11-25', to: '2026-12-10', per: 'week' });
+  assert.equal(r.to, '2026-12-01');
+  assert.equal(r.wip.days.at(-1), '2026-12-01');
+  assert.equal(r.throughput.at(-1)?.partial, true, 'this week is cut at today');
+  assert.match(r.warnings.join(), /2026-12-10 is after today, using 2026-12-01/);
+  const future = run(cards, { from: '2026-12-05', to: '2026-12-10' });
+  assert.equal(future.to, '2026-12-01');
+  assert.match(future.warnings.join(), /using the last 12 weeks/, 'from after the capped to: the usual fallback');
 });

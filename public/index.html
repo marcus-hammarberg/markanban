@@ -91,6 +91,14 @@
         <label>Tags <input name="tags" placeholder="comma, separated"></label>
       </div>
       <div id="extra" class="chips"></div>
+      <div id="conflict" class="conflict" role="alert" hidden>
+        <p><strong>This card was changed in the folder while you were editing.</strong> Your text is kept below.</p>
+        <details><summary>Show their version</summary><pre id="conflict-theirs"></pre></details>
+        <div class="conflict-actions">
+          <button type="button" id="conflict-reload">Discard mine and reload</button>
+          <button type="button" id="conflict-keep">Save mine anyway</button>
+        </div>
+      </div>
       <label class="body-label"><textarea name="body" rows="12" aria-label="Body"></textarea></label>
       <details id="attachments-section">
         <summary id="attachments-title">Attachments</summary>

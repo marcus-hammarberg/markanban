@@ -46,14 +46,19 @@ export function parseConfig(text: string): Config {
   const raw = doc.toJS();
   if (raw == null) return config;
   if (typeof raw !== 'object' || Array.isArray(raw)) {
-    warn('should be a map of settings, using defaults');
+    warn('should be a map of settings, using defaults. Valid keys: columns, noStatusColumn, types, wip');
     return config;
   }
-  const data = raw as Record<string, unknown>;
+  // A key with no value (`types:`, half-written) means the default, silently: it can't break anything.
+  const data = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== null)) as Record<string, unknown>;
 
   if (data.columns !== undefined) {
-    if (Array.isArray(data.columns)) config.columns = data.columns.map(String);
-    else warn('columns must be a list, e.g. columns: [todo, doing, done]');
+    if (Array.isArray(data.columns)) {
+      for (const col of data.columns) {
+        if (col == null || typeof col === 'object') warn('a column must be text, e.g. columns: [todo, doing, done]; skipped one entry');
+        else config.columns.push(String(col));
+      }
+    } else warn('columns must be a list, e.g. columns: [todo, doing, done]');
   }
 
   if (data.noStatusColumn !== undefined) {

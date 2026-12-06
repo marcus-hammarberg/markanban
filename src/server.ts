@@ -1,4 +1,5 @@
 // HTTP API + static UI. The browser only ever talks to this API, never to files.
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -19,8 +20,12 @@ const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 
 class HttpError extends Error {
   status: number;
-  constructor(status: number, message: string) { super(message); this.status = status; }
+  data?: Record<string, unknown>; // extra fields for the JSON error response
+  constructor(status: number, message: string, data?: Record<string, unknown>) { super(message); this.status = status; this.data = data; }
 }
+
+// What a body edit started from. Only the body: comments, fields and moves never make an open dialog stale.
+const bodyVersion = (body: string) => createHash('sha256').update(body.trimEnd()).digest('base64url').slice(0, 16);
 
 async function readJson(req: http.IncomingMessage): Promise<Record<string, unknown>> {
   // Requiring application/json forces a CORS preflight, so other websites can't post here.
@@ -46,6 +51,14 @@ const optString = (v: unknown, field: string) => {
 
 export function createServer(storage: Storage, user: string) {
   const clients = new Set<http.ServerResponse>();
+  // Writes are read-modify-write: run them one at a time so two requests can't both edit the same old copy.
+  // ponytail: one queue for the whole board; per-file queues if a busy board ever makes this slow.
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(fn: () => Promise<T>): Promise<T> => {
+    const run = queue.then(fn);
+    queue = run.catch(() => {});
+    return run;
+  };
   const stopWatching = storage.watch(() => { for (const c of clients) c.write('data: change\n\n'); });
 
   async function board() {
@@ -54,7 +67,7 @@ export function createServer(storage: Storage, user: string) {
     const { files, unreadable, warnings: found } = await storage.list();
     const cards = (await Promise.all(files.map(async (f) => {
       const card = parseCard(f.text, f);
-      return { ...card, color: typeColor(card.type, config.types), attachments: await storage.listAttachments(f.name) };
+      return { ...card, bodyVersion: bodyVersion(card.body), color: typeColor(card.type, config.types), attachments: await storage.listAttachments(f.name) };
     }))).sort(rankOrder); // within each column: priority order, top first
     const active = cards.filter((c) => !c.archived);
     const keys: (string | null)[] = orderColumns(active.flatMap((c) => (c.status ? [c.status] : [])), config.columns);
@@ -152,6 +165,13 @@ export function createServer(storage: Storage, user: string) {
     // Re-read right before writing so external edits are never overwritten with a stale copy.
     let raw = await storage.read(name);
     if (raw === null) throw new HttpError(404, `No card ${name}`);
+    // The body changed in the folder since the dialog opened: refuse rather than overwrite it (nothing is written).
+    if (change.body !== undefined && typeof body.bodyVersion === 'string') {
+      const { body: theirs } = parseCard(raw, { name, created: '', mtime: '' });
+      if (bodyVersion(theirs) !== body.bodyVersion && (await applyTo(name, raw, { body: change.body })) !== raw) {
+        throw new HttpError(409, 'This card was changed in the folder while you were editing.', { current: { body: theirs, bodyVersion: bodyVersion(theirs) } });
+      }
+    }
     let next: string;
     try {
       next = await applyTo(name, raw, change);
@@ -196,8 +216,10 @@ export function createServer(storage: Storage, user: string) {
     const name = await storage.writeAttachment(card, wanted, limited());
     // The file is saved; a changelog problem (say, broken front-matter) must not lose it.
     try {
-      const raw = await storage.read(card);
-      if (raw !== null) await storage.write(card, await applyTo(card, raw, { attachment: name }));
+      await serial(async () => {
+        const raw = await storage.read(card);
+        if (raw !== null) await storage.write(card, await applyTo(card, raw, { attachment: name }));
+      });
       return { name };
     } catch (e) {
       return { name, warning: `${name} was saved, but the changelog line could not be written (${(e as Error).message})` };
@@ -236,7 +258,13 @@ export function createServer(storage: Storage, user: string) {
   async function saveColumns(body: Record<string, unknown>) {
     const cols = body.columns;
     if (!Array.isArray(cols) || !cols.every((c) => typeof c === 'string')) throw new HttpError(400, 'columns must be a list of strings');
-    await storage.write(CONFIG_FILE, setConfigColumns((await storage.read(CONFIG_FILE)) ?? '', cols));
+    let text: string;
+    try {
+      text = setConfigColumns((await storage.read(CONFIG_FILE)) ?? '', cols);
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    await storage.write(CONFIG_FILE, text);
     return { ok: true };
   }
 
@@ -264,6 +292,9 @@ export function createServer(storage: Storage, user: string) {
         res.writeHead(status, { 'content-type': 'application/json' });
         res.end(JSON.stringify(data));
       };
+      const decode = (s: string) => {
+        try { return decodeURIComponent(s); } catch { throw new HttpError(400, 'Malformed URL encoding'); }
+      };
       const cardMatch = /^\/api\/cards\/([^/]+)$/.exec(url.pathname);
       const attachMatch = /^\/api\/cards\/([^/]+)\/attachments(?:\/([^/]+))?$/.exec(url.pathname);
 
@@ -286,22 +317,22 @@ export function createServer(storage: Storage, user: string) {
         req.on('close', () => clients.delete(res));
         return;
       }
-      if (req.method === 'POST' && url.pathname === '/api/cards') return send(await createCard(await readJson(req)), 201);
-      if (req.method === 'PATCH' && cardMatch) return send(await updateCard(decodeURIComponent(cardMatch[1]), await readJson(req)));
+      if (req.method === 'POST' && url.pathname === '/api/cards') return send(await serial(async () => createCard(await readJson(req))), 201);
+      if (req.method === 'PATCH' && cardMatch) return send(await serial(async () => updateCard(decode(cardMatch[1]), await readJson(req))));
       if (req.method === 'POST' && attachMatch && !attachMatch[2]) {
-        return send(await uploadAttachment(decodeURIComponent(attachMatch[1]), url.searchParams.get('name'), req), 201);
+        return send(await uploadAttachment(decode(attachMatch[1]), url.searchParams.get('name'), req), 201);
       }
       if (req.method === 'GET' && attachMatch?.[2]) {
-        return await serveAttachment(decodeURIComponent(attachMatch[1]), decodeURIComponent(attachMatch[2]), res);
+        return await serveAttachment(decode(attachMatch[1]), decode(attachMatch[2]), res);
       }
-      if (req.method === 'PUT' && url.pathname === '/api/config/columns') return send(await saveColumns(await readJson(req)));
+      if (req.method === 'PUT' && url.pathname === '/api/config/columns') return send(await serial(async () => saveColumns(await readJson(req))));
       if (req.method === 'GET' && !url.pathname.startsWith('/api/')) return await serveStatic(url.pathname, res);
       throw new HttpError(404, 'Not found');
     } catch (e) {
       const status = e instanceof HttpError ? e.status : (e as { status?: number }).status ?? 500;
       if (status === 500) console.error(e);
       if (!res.headersSent) res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ error: (e as Error).message }));
+      res.end(JSON.stringify({ error: (e as Error).message, ...(e as HttpError).data }));
     }
   });
   server.on('close', () => {
