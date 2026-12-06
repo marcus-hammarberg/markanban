@@ -1,6 +1,6 @@
 # Markanban
 
-Kanban over a folder of markdown files. This glossary covers the flow language used by the board, Replay and Stats.
+Your markdown files as a kanban board. This glossary covers the flow language used by the board, Replay and Stats.
 
 ## Language
 

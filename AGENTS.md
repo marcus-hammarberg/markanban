@@ -1,6 +1,6 @@
 # Agent instructions — Markanban
 
-Markanban is kanban over a folder of markdown. `SPEC.md` is the source of truth for behaviour: read the relevant section before changing a feature, and update it in the same change. `README.md` is the user guide; keep it in step with user-visible changes.
+Markanban turns a folder of markdown files into a live kanban board; every change is saved back to the files. `SPEC.md` is the source of truth for behaviour: read the relevant section before changing a feature, and update it in the same change. `README.md` is the user guide; keep it in step with user-visible changes.
 
 ## Principles
 

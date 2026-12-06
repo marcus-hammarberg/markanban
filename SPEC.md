@@ -1,6 +1,6 @@
 # Markanban — v1 Spec
 
-Kanban over a folder of markdown. Point it at a folder and you're done.
+Your markdown files as a kanban board: each file is a card, and every change is saved back to the file. Point it at a folder and you're done.
 
 ```sh
 npx markanban [folder]     # folder defaults to .
