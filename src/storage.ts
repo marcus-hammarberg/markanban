@@ -55,6 +55,19 @@ export function attachmentName(name: string) {
   return clean || 'file';
 }
 
+// Windows refuses a rename (EPERM/EACCES/EBUSY) while another process briefly holds the target: an
+// editor, a sync client, a virus scanner, or a second rename. Retry for up to about a second, like graceful-fs.
+async function renameRetrying(from: string, to: string) {
+  for (let wait = 10; ; wait *= 2) {
+    try {
+      return await rename(from, to);
+    } catch (e) {
+      if (wait > 640 || !['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+}
+
 const invalid = (name: string) => Object.assign(new Error(`Invalid file name: ${name}`), { status: 400 });
 
 export function createStorage(root: string) {
@@ -141,7 +154,7 @@ export function createStorage(root: string) {
       const tmp = path.join(path.dirname(full), `.${path.basename(full)}.${randomUUID()}.tmp`);
       try {
         await writeFile(tmp, text);
-        await rename(tmp, full);
+        await renameRetrying(tmp, full);
       } catch (e) {
         await rm(tmp, { force: true });
         throw e;
