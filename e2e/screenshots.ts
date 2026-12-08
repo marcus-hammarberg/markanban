@@ -18,8 +18,9 @@ try {
     if (i > 50 || server.exitCode !== null) throw new Error(`board didn't start on port ${PORT}`);
     await new Promise((r) => setTimeout(r, 200));
   }
+  // Same shape (1680:1000) for every shot, so the README's side-by-side pair lines up.
   const shot = async (theme: string, name: string, width: number, stats = false) => {
-    const page = await browser.newPage({ viewport: { width, height: 1000 }, deviceScaleFactor: 2 });
+    const page = await browser.newPage({ viewport: { width, height: Math.round((width * 1000) / 1680) }, deviceScaleFactor: 2 });
     await page.addInitScript((t) => localStorage.setItem('markanban-theme', t), theme);
     await page.goto(url);
     await page.waitForSelector('.card');
@@ -33,7 +34,7 @@ try {
   };
   await shot('light', 'board-light', 1680);
   await shot('whiteboard', 'board-whiteboard', 1680);
-  await shot('dark', 'stats-dark', 1240, true);
+  await shot('dark', 'stats-dark', 1480, true);
   console.log(`Screenshots written to ${out}`);
 } finally {
   await browser.close();
