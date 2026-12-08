@@ -7,6 +7,7 @@
   "config": {
     "default": true,
     "MD013": false, // long lines: prose is one line per paragraph
-    "MD036": false // SPEC.md uses **Bold** labels for small sub-sections on purpose
+    "MD036": false, // SPEC.md uses **Bold** labels for small sub-sections on purpose
+    "MD033": { "allowed_elements": ["img"] } // README screenshots side by side need <img width>
   }
 }
