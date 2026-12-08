@@ -1,6 +1,6 @@
 {
   "name": "markanban",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Your markdown files as a kanban board",
   "keywords": [
     "kanban",
@@ -39,7 +39,8 @@
     "check": "npm test",
     "start": "node src/cli.ts",
     "demo": "node src/demo.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "screenshots": "node e2e/screenshots.ts"
   },
   "license": "MIT",
   "dependencies": {

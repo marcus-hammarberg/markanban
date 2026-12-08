@@ -4,6 +4,8 @@ Turn a folder of markdown files into a live kanban board. Each file is a card, a
 
 The folder is the database: cards, lanes, attachments, settings and history are all plain files in it, so copying the folder copies the whole board. Your cards stay plain markdown files. Edit them in the board, in your editor, or both at the same time; the board updates live.
 
+![The demo board in the light theme: columns from backlog to done, cards with type, assignee and tags, grouped in swimlanes](docs/screenshots/board-light.png)
+
 ## Quick start
 
 You need [Node.js](https://nodejs.org) 22.18 or newer.
@@ -119,6 +121,10 @@ Lanes are made and renamed in Finder or Explorer, not on the board. Boards witho
 - **Replay** shows how the board got here: **▶ Replay** in the top right plays back how cards moved between columns, 8 hours per second. Drag the slider to jump around, and use the filters to follow one person or tag. The board is read-only while replaying; **Exit replay** brings back the live board.
 - **Stats** shows how work flows, from the card history: **Stats** in the top right opens three charts. **Lead time** is how many days each card took from the start column (or from when it was created: pick *Card created*) to the end column you pick (dots, with lines where half and 85% of cards finished); click a dot to open the card. **Throughput** is how many cards reached the end column per day, week or month (pick one next to the chart). **Work in progress** is how many cards sat in each column at the end of every day; tick the columns to count. Pick a type to look at one kind of card, and a date range (the last 12 weeks to begin with). **Back to board** returns.
 - **Theme**: the board follows your system's light or dark mode. The theme menu in the top right picks System, Light, Dark or Whiteboard, which turns the board into a whiteboard covered in sticky notes.
+
+![The demo board in the Whiteboard theme: hand-drawn columns and cards as sticky notes](docs/screenshots/board-whiteboard.png)
+
+![Stats in the dark theme: lead time dots with the 50% and 85% lines, and throughput per week](docs/screenshots/stats-dark.png)
 
 ## History and comments
 
