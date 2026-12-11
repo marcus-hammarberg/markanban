@@ -9,7 +9,7 @@ const COMMON = ['backlog', 'todo', 'ready', 'doing', 'in progress', 'review', 'd
 
 // Color names, not hex: each theme defines its own shade (--type-<name>) so colors fit light/dark/etc.
 const PALETTE = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'] as const;
-export type Color = (typeof PALETTE)[number];
+type Color = (typeof PALETTE)[number];
 
 const BUILT_IN: Record<string, Color> = {
   bug: 'red', defect: 'red', incident: 'red',
@@ -22,7 +22,7 @@ const BUILT_IN: Record<string, Color> = {
   task: 'grey', chore: 'grey',
 };
 
-export interface Config {
+interface Config {
   columns: string[];
   noStatusColumn: string;
   types: Record<string, Color>;
@@ -141,7 +141,7 @@ export function orderLanes(cards: { lane: string | null; archived: string | null
 const STEP = 1000;
 const MIN_GAP = 0.001;
 
-export interface Rankable { name: string; rank: number | null; created: string }
+interface Rankable { name: string; rank: number | null; created: string }
 
 /** Ranked cards by number, then unranked cards oldest first. */
 export function rankOrder(a: Rankable, b: Rankable): number {

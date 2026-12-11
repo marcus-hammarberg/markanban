@@ -5,7 +5,7 @@ import { lstat, mkdir, open, readFile, readdir, realpath, rename, rm, stat, writ
 import path from 'node:path';
 import { CONFIG_FILE } from './board.ts';
 
-export interface StoredFile { name: string; text: string; created: string; mtime: string }
+interface StoredFile { name: string; text: string; created: string; mtime: string }
 
 function isCardName(name: string) {
   return /\.md$/i.test(name) && !name.startsWith('.') && name.toLowerCase() !== 'readme.md';

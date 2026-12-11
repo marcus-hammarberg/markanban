@@ -6,7 +6,7 @@ import { parseDocument, isMap, isScalar, isSeq, Document, type Pair, type Node, 
 const KNOWN = ['heading', 'status', 'type', 'assignee', 'tags', 'created', 'archived', 'rank'] as const;
 const EDITABLE = ['heading', 'status', 'type', 'assignee', 'tags'];
 
-export interface Card {
+interface Card {
   name: string; // path in the board folder: `fix-bug.md`, or `frontend/fix-bug.md` in a lane
   lane: string | null; // the lane folder, null at the top level
   heading: string;
@@ -28,7 +28,7 @@ export interface Card {
   error?: string;
 }
 
-export interface FileMeta { name: string; created: string; mtime: string }
+interface FileMeta { name: string; created: string; mtime: string }
 
 export interface Change {
   fields?: Record<string, string | null>;
@@ -80,7 +80,7 @@ function split(raw: string): Parts {
   };
 }
 
-export interface Comment { at: string; who: string; text: string }
+interface Comment { at: string; who: string; text: string }
 
 function parseComments(section: string | null): Comment[] {
   if (!section) return [];
