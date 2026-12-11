@@ -1,6 +1,7 @@
 // HTTP API + static UI. The browser only ever talks to this API, never to files.
 import { createHash } from 'node:crypto';
 import http from 'node:http';
+import { readdirSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,30 @@ const MAX_ATTACHMENT = 50 * 1024 * 1024;
 const INLINE: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 // ISO 8601 UTC, whole seconds: the timestamp format used in every card file.
 const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+
+/** An own theme (--theme): one self-contained CSS file from anywhere, named after its file. See SPEC: Theming. */
+export interface Theme { name: string; file: string }
+
+/** The own theme's name (its file name without .css). Throws a message for the CLI when the file can't be one. */
+export function checkTheme(file: string): string {
+  const st = statSync(file, { throwIfNoEntry: false });
+  if (!st) throw new Error(`Theme file not found: ${file}`);
+  if (!st.isFile()) throw new Error(`Theme is not a file: ${file}`);
+  if (path.extname(file) !== '.css') throw new Error(`A theme must be a .css file: ${file}`);
+  const name = path.basename(file, '.css');
+  if (!/^[A-Za-z0-9_-]+$/.test(name)) throw new Error(`A theme is named after its file, so use letters, digits, - and _ only: "${name}.css"`);
+  // The menu's own values and the built-in theme files.
+  const taken = ['system', 'light', ...readdirSync(path.join(PUBLIC, 'themes')).filter((f) => f.endsWith('.css')).map((f) => f.slice(0, -4)).sort()];
+  if (taken.includes(name)) throw new Error(`"${name}" is a built-in theme (${taken.join(', ')}). Rename the file.`);
+  return name;
+}
+
+// The own theme joins the page as it is served: the flag on <html> (wins before first paint),
+// its stylesheet after the built-in ones, its option last in the theme menu. The name is checked, so it is safe here.
+const withTheme = (html: string, name: string) => html
+  .replace('<html lang="en">', () => `<html lang="en" data-cli-theme="${name}">`)
+  .replace('</head>', () => `  <link rel="stylesheet" href="theme.css">\n</head>`)
+  .replace(/(<select id="theme"[\s\S]*?)(\n\s*<\/select>)/, (_, menu, end) => `${menu}\n      <option value="${name}">${name}</option>${end}`);
 
 class HttpError extends Error {
   status: number;
@@ -49,7 +74,7 @@ const optString = (v: unknown, field: string) => {
   throw new HttpError(400, `${field} must be a string`);
 };
 
-export function createServer(storage: Storage, user: string) {
+export function createServer(storage: Storage, user: string, theme?: Theme) {
   const clients = new Set<http.ServerResponse>();
   // Writes are read-modify-write: run them one at a time so two requests can't both edit the same old copy.
   // ponytail: one queue for the whole board; per-file queues if a busy board ever makes this slow.
@@ -275,10 +300,18 @@ export function createServer(storage: Storage, user: string) {
     try {
       const data = await readFile(full);
       res.writeHead(200, { 'content-type': TYPES[path.extname(full)] ?? 'application/octet-stream' });
-      res.end(data);
+      res.end(theme && rel === 'index.html' ? withTheme(data.toString('utf8'), theme.name) : data);
     } catch {
       throw new HttpError(404, 'Not found');
     }
+  }
+
+  // Read on every request, so editing a theme is save and reload. Only this one file is served, never its folder.
+  async function serveTheme(file: string, res: http.ServerResponse) {
+    let data: Buffer;
+    try { data = await readFile(file); } catch { throw new HttpError(404, 'Not found'); }
+    res.writeHead(200, { 'content-type': 'text/css', 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' });
+    res.end(data);
   }
 
   const server = http.createServer(async (req, res) => {
@@ -326,6 +359,7 @@ export function createServer(storage: Storage, user: string) {
         return await serveAttachment(decode(attachMatch[1]), decode(attachMatch[2]), res);
       }
       if (req.method === 'PUT' && url.pathname === '/api/config/columns') return send(await serial(async () => saveColumns(await readJson(req))));
+      if (req.method === 'GET' && theme && url.pathname === '/theme.css') return await serveTheme(theme.file, res);
       if (req.method === 'GET' && !url.pathname.startsWith('/api/')) return await serveStatic(url.pathname, res);
       throw new HttpError(404, 'Not found');
     } catch (e) {

@@ -89,6 +89,28 @@ test('unknown flag: one-line error with the usage hint, exit 1, no stack trace',
   assert.doesNotMatch(err, /\n\s+at /);
 });
 
+test('--theme: a file that cannot be a theme exits 1 with one line, before creating the board folder', async (t) => {
+  const dir = await tmp(t);
+  const board = path.join(dir, 'board');
+  await writeFile(path.join(dir, 'dark.css'), '');
+  for (const [file, message] of [['missing.css', /Theme file not found: .*missing\.css/], ['dark.css', /"dark" is a built-in theme/]] as const) {
+    const { code, err } = await run([board, '--theme', path.join(dir, file)]);
+    assert.equal(code, 1, file);
+    assert.match(err, message, file);
+    assert.equal(err.trim().split('\n').length, 1, file);
+  }
+  assert.equal(await exists(board), false);
+});
+
+test('--theme: the theme is served at /theme.css and named in the page', async (t) => {
+  const dir = await tmp(t);
+  const theme = path.join(dir, 'retro.css');
+  await writeFile(theme, ':root[data-theme="retro"] { --bg: #000; }\n');
+  const { base } = await serve(t, [dir, '--theme', theme]);
+  assert.equal(await (await fetch(`${base}/theme.css`)).text(), ':root[data-theme="retro"] { --bg: #000; }\n');
+  assert.match(await (await fetch(`${base}/`)).text(), /data-cli-theme="retro"/);
+});
+
 test('a missing board folder is created when serving', async (t) => {
   const dir = path.join(await tmp(t), 'new-board');
   const { r } = await serve(t, [dir]);

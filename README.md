@@ -24,6 +24,7 @@ To try the latest unreleased version straight from GitHub (it builds on the firs
 | --- | --- |
 | `--port 4242` | Port to run on |
 | `--user anna` | Your name in comments and history (see [Who you are](#who-you-are)) |
+| `--theme c64.css` | Use your own theme (see [Create your own theme](#create-your-own-theme)) |
 | `--no-open` | Don't open the browser automatically |
 | `--export stats.json` | Write the board's status history as JSON for [Statsinator](#exporting-to-statsinator), then exit |
 | `--help` | Show usage |
@@ -122,7 +123,7 @@ Lanes are made and renamed in Finder or Explorer, not on the board. Boards witho
 - **Filter** with the row above the board: search text (headings, card text, comments and attachment names), or pick a type, assignee or tag.
 - **Replay** shows how the board got here: **▶ Replay** in the top right plays back how cards moved between columns, 8 hours per second. Drag the slider to jump around, and use the filters to follow one person or tag. The board is read-only while replaying; **Exit replay** brings back the live board.
 - **Stats** shows how work flows, from the card history: **Stats** in the top right opens three charts. **Lead time** is how many days each card took from the start column (or from when it was created: pick *Card created*) to the end column you pick (dots, with lines where half and 85% of cards finished); click a dot to open the card. **Throughput** is how many cards reached the end column per day, week or month (pick one next to the chart). **Work in progress** is how many cards sat in each column at the end of every day; tick the columns to count. Pick a type to look at one kind of card, and a date range (the last 12 weeks to begin with). **Back to board** returns.
-- **Theme**: the board follows your system's light or dark mode. The theme menu in the top right picks System, Light, Dark or Whiteboard, which turns the board into a whiteboard covered in sticky notes.
+- **Theme**: the board follows your system's light or dark mode. The theme menu in the top right picks System, Light, Dark or Whiteboard, which turns the board into a whiteboard covered in sticky notes. You can also bring your own: see [Create your own theme](#create-your-own-theme).
 
 ## History and comments
 
@@ -219,6 +220,23 @@ Each person's changes are recorded under their own name, and other people's chan
 If two people change the same card at almost the same moment, the sync service decides what happens. Dropbox and OneDrive create a conflict copy (like `card (1).md`), which shows a ⚠️ so you can sort it out. Google Drive keeps the newest version; the other one is in the file's version history in Drive.
 
 Markanban only accepts connections from your own computer; it isn't reachable from the network.
+
+## Create your own theme
+
+A theme is one CSS file, and it can live anywhere: it doesn't have to be in Markanban's own theme folder. Start Markanban with it:
+
+```sh
+npx markanban ./my-board --theme ~/themes/c64.css
+```
+
+The theme is added last to the theme menu and used every time the page loads while Markanban runs with `--theme`. Pick another theme in the menu to switch for a moment. Without the flag, the menu is back to the built-in themes.
+
+For an example, download [`themes/c64.css`](themes/c64.css): the blue start-up screen of an 8-bit home computer, with pixel fonts.
+
+- **The file name is the theme's name.** `c64.css` is called `c64`, and its rules go under `:root[data-theme="c64"]`. Use letters, digits, `-` and `_`; `system`, `light`, `dark` and `whiteboard` are taken.
+- **Restyle with the tokens.** Redefine the custom properties from [`public/style.css`](public/style.css) (colors, fonts, radius, shadows, the control and panel tokens) including every `--type-<color>`. You may override any other rule too.
+- **One file, nothing next to it.** Markanban serves only that file, never its folder, so fonts and images go inside it as `data:` URIs. Encode a font with `base64 -i font.woff2` (macOS) or `base64 -w0 font.woff2` (Linux) and use it as `src: url("data:font/woff2;base64,…")`. Keep the font's licence with it; `c64.css` has it in a comment at the end.
+- **Save and reload.** The file is read again on every page load, so you see each change right away.
 
 ## Limitations
 

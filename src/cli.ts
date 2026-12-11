@@ -2,9 +2,10 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { createStorage } from './storage.ts';
-import { createServer } from './server.ts';
+import { checkTheme, createServer, type Theme } from './server.ts';
 import { CONFIG_FILE, parseConfig } from './board.ts';
 import { parseCard } from './card.ts';
 import { statsExport } from './stats.ts';
@@ -16,6 +17,7 @@ const parse = () => parseArgs({
     user: { type: 'string' },
     'no-open': { type: 'boolean', default: false },
     export: { type: 'string' },
+    theme: { type: 'string' },
     help: { type: 'boolean', short: 'h', default: false },
   },
 });
@@ -28,11 +30,12 @@ try { args = parse(); } catch (e) {
 const { values, positionals } = args;
 
 if (values.help) {
-  console.log(`Usage: markanban [folder] [--port 4242] [--user name] [--no-open] [-h|--help]
+  console.log(`Usage: markanban [folder] [--port 4242] [--user name] [--theme file.css] [--no-open] [-h|--help]
        markanban [folder] --export stats.json
 
   folder      Folder of markdown cards, created if missing (default: current folder)
   --user      Name written in changelogs (default: $MARKANBAN_USER, then OS user)
+  --theme     Your own theme: one CSS file, named after its file (see README: Create your own theme)
   --export    Write the board's status history as Statsinator JSON to a file, then exit`);
   process.exit(0);
 }
@@ -44,6 +47,17 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 }
 
 const folder = positionals[0] ?? '.';
+
+// Checked before anything else happens, so a typo'd theme never creates a board folder.
+let theme: Theme | undefined;
+if (values.theme !== undefined) {
+  try {
+    theme = { name: checkTheme(values.theme), file: path.resolve(values.theme) };
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
+}
 
 if (values.export !== undefined) {
   // Stats export: read-only, so a missing folder is a typo, not a new board.
@@ -88,7 +102,7 @@ const osUser = () => { try { return os.userInfo().username; } catch { return 'un
 const user = (values.user || process.env.MARKANBAN_USER || osUser()).trim().replace(/\s+/g, '_');
 
 const storage = createStorage(folder);
-const server = createServer(storage, user);
+const server = createServer(storage, user, theme);
 
 server.on('error', (e: NodeJS.ErrnoException) => {
   console.error(e.code === 'EADDRINUSE' ? `Port ${port} is in use. Try --port ${port + 1}` : e.message);

@@ -19,14 +19,16 @@ const CARDS: Record<string, string> = {
   'loose.md': '# Loose\n\nNo front-matter at all.\n', // no status: lands in "No status"
 };
 
-interface Fixtures { board: { dir: string; url: string; file: (name: string) => string }; page: import('@playwright/test').Page; allowConsole: (pattern: RegExp) => void; allowed: RegExp[] }
+interface Fixtures { cliArgs: string[]; board: { dir: string; url: string; file: (name: string) => string }; page: import('@playwright/test').Page; allowConsole: (pattern: RegExp) => void; allowed: RegExp[] }
 
 export const test = base.extend<Fixtures>({
-  board: async ({}, use) => {
+  // Extra flags for the board's CLI, per test file or describe: test.use({ cliArgs: ['--theme', …] }).
+  cliArgs: [[], { option: true }],
+  board: async ({ cliArgs }, use) => {
     const dir = await mkdtemp(path.join(tmpdir(), 'markanban-e2e-'));
     for (const [name, text] of Object.entries(CARDS)) await writeFile(path.join(dir, name), text);
     const port = await freePort();
-    const server = spawn(process.execPath, ['src/cli.ts', dir, '--port', String(port), '--no-open', '--user', 'e2e'], { stdio: 'ignore' });
+    const server = spawn(process.execPath, ['src/cli.ts', dir, '--port', String(port), '--no-open', '--user', 'e2e', ...cliArgs], { stdio: 'ignore' });
     const url = `http://localhost:${port}`;
     try {
       await expect(async () => {

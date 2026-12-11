@@ -72,7 +72,7 @@ test('stats opens and remembers the chosen type across reload', async ({ page, b
   await expect(stats.getByLabel('Type')).toHaveValue('bug');
 });
 
-test('switching theme light/dark raises no errors', async ({ page, board }) => {
+test('switching between the built-in themes raises no errors', async ({ page, board }) => {
   await page.goto(board.url);
   const theme = page.getByLabel('Theme');
   for (const mode of ['dark', 'light', 'whiteboard']) {

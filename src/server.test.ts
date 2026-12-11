@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmod, mkdir, mkdtemp, readFile, writeFile, readdir } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createStorage } from './storage.ts';
-import { createServer } from './server.ts';
+import { checkTheme, createServer } from './server.ts';
 
 test('API: create, move, archive, reorder, and refuse unsafe requests', async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'markanban-'));
@@ -132,6 +132,68 @@ test('static UI files are served, nothing outside public/ is, and bad JSON is re
   assert.match((await patch('{"comment": 1}')).text, /comment must be a string/);
   assert.equal(await readFile(path.join(dir, 'card.md'), 'utf8'), '---\nstatus: todo\n---\n# Card\n');
   assert.deepEqual(await readdir(dir), ['card.md']);
+});
+
+test('own theme: checked at start-up; served at /theme.css, read on every request; added to the page', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'markanban-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'retro_2-b.css');
+  await writeFile(file, ':root[data-theme="retro_2-b"] { --bg: #000; }\n');
+
+  // Start-up checks: the file name is the theme name, so it must be a free, safe name.
+  assert.equal(checkTheme(file), 'retro_2-b');
+  assert.throws(() => checkTheme(path.join(dir, 'missing.css')), /^Error: Theme file not found: .*missing\.css$/);
+  assert.throws(() => checkTheme(dir), /not a file/);
+  await writeFile(path.join(dir, 'retro.txt'), '');
+  assert.throws(() => checkTheme(path.join(dir, 'retro.txt')), /must be a \.css file/);
+  for (const bad of ['my theme.css', 'x"y.css', 'é.css']) {
+    await writeFile(path.join(dir, bad), '');
+    assert.throws(() => checkTheme(path.join(dir, bad)), /letters, digits, - and _ only/, bad);
+  }
+  for (const taken of ['system', 'light', 'dark', 'whiteboard']) {
+    await writeFile(path.join(dir, `${taken}.css`), '');
+    assert.throws(() => checkTheme(path.join(dir, `${taken}.css`)), new RegExp(`"${taken}" is a built-in theme \\(system, light, dark, whiteboard\\)`), taken);
+  }
+
+  const server = createServer(createStorage(dir), 'tester', { name: 'retro_2-b', file });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+
+  const css = await fetch(`${base}/theme.css`);
+  assert.equal(css.status, 200);
+  assert.equal(css.headers.get('content-type'), 'text/css');
+  assert.equal(css.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(await css.text(), ':root[data-theme="retro_2-b"] { --bg: #000; }\n');
+  // Save and reload: the file is read again.
+  await writeFile(file, '/* edited */\n');
+  assert.equal(await (await fetch(`${base}/theme.css`)).text(), '/* edited */\n');
+
+  // The page gets the flag (wins before first paint), the stylesheet after the built-in ones, and a menu option after theirs.
+  for (const p of ['/', '/index.html']) {
+    const html = await (await fetch(base + p)).text();
+    assert.match(html, /<html lang="en" data-cli-theme="retro_2-b">/, p);
+    assert.match(html, /<link rel="stylesheet" href="themes\/whiteboard.css">\n {2}<link rel="stylesheet" href="theme.css">\n<\/head>/, p);
+    assert.match(html, /<option value="whiteboard">[^<]*<\/option>\n {6}<option value="retro_2-b">retro_2-b<\/option>\n {4}<\/select>/, p);
+    assert.doesNotMatch(html, new RegExp(dir.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')), 'the path never reaches the page');
+  }
+
+  // Gone while running: 404, the board itself keeps working.
+  await rm(file);
+  assert.equal((await fetch(`${base}/theme.css`)).status, 404);
+  assert.equal((await fetch(`${base}/`)).status, 200);
+});
+
+test('no own theme: the page is served as is and /theme.css is 404', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'markanban-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const server = createServer(createStorage(dir), 'tester');
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  const html = await (await fetch(`${base}/`)).text();
+  assert.equal(html, await readFile(new URL('../public/index.html', import.meta.url), 'utf8'));
+  assert.equal((await fetch(`${base}/theme.css`)).status, 404);
 });
 
 test('a column emptied from the board stays (saved to .markanban.yml); others stay zero-config', async (t) => {

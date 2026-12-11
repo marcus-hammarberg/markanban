@@ -78,7 +78,9 @@ themeSelect.addEventListener('change', () => {
   setTheme(themeSelect.value);
 });
 darkQuery.addEventListener('change', () => setTheme(themeSelect.value));
-setTheme(THEMES.includes(store.get('markanban-theme')) ? store.get('markanban-theme') : 'system');
+// An own theme (--theme) wins at every load; the menu still switches, and that choice is saved as usual.
+const saved = store.get('markanban-theme');
+setTheme(document.documentElement.dataset.cliTheme || (THEMES.includes(saved) ? saved : 'system'));
 
 // --- board -----------------------------------------------------------------
 

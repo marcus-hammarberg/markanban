@@ -6,8 +6,9 @@
   <title>Markanban</title>
   <script>
     // Apply theme before first paint to avoid a flash. Same logic as setTheme() in app.js.
+    // An own theme (--theme, added to this page by the server) wins over the saved choice.
     try {
-      const mode = localStorage.getItem('markanban-theme') || 'system';
+      const mode = document.documentElement.dataset.cliTheme || localStorage.getItem('markanban-theme') || 'system';
       document.documentElement.dataset.theme = mode === 'system'
         ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : mode;
     } catch { document.documentElement.dataset.theme = 'light'; }
