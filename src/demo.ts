@@ -1,7 +1,7 @@
 // Demo board: the story of how Markanban was built, as cards whose changelogs Replay can play.
-// The real commit order, stretched over three weeks and dated back from today so the story
+// The real commit order, stretched over five weeks and dated back from today so the story
 // always ends just now. Cards are written with newCard/applyChange, exactly like the UI does.
-// Cards sit in three lane folders (swimlanes); the newest card stays at the top level.
+// Cards sit in three lane folders (swimlanes); the demo board's own card stays at the top level.
 // WIP limits (doing 2, review 1) are broken twice, briefly, so Replay shows what going over looks like.
 //
 //   npm run demo [folder]      # folder defaults to demo-board; must be new or empty
@@ -13,7 +13,7 @@ import { CONFIG_FILE } from './board.ts';
 import { createStorage } from './storage.ts';
 
 const DAY = 86_400_000;
-const SPAN = 21; // days the story covers
+const SPAN = 35; // days the story covers
 
 type Step = [day: number, who: string, change: Change];
 // Lane folders: the board shows them as swimlanes, in name order.
@@ -172,7 +172,80 @@ const STORIES: Story[] = [
   {
     heading: 'A demo board that tells this story', lane: null, day: 20.7, who: 'marcus', status: 'todo',
     fields: { type: 'docs', assignee: 'claude', tags: 'replay' },
-    steps: [[20.8, 'claude', to('doing')], [20.9, 'claude', say('You are looking at it. Press ▶ Replay, and watch doing and review turn red when they go over their WIP limits.')]],
+    steps: [
+      [20.8, 'claude', to('doing')], [20.9, 'claude', say('You are looking at it. Press ▶ Replay, and watch doing and review turn red when they go over their WIP limits.')],
+      [21, 'claude', to('review')], [21.2, 'marcus', to('done')],
+    ],
+  },
+  {
+    heading: 'Attachments on cards', lane: FILES, day: 2, who: 'marcus', status: 'backlog',
+    fields: { type: 'feature', assignee: 'claude', tags: 'cards' },
+    body: 'Drop a file on a card. It goes in a folder named like the card, so files dropped there by hand show up too.',
+    steps: [[21.1, 'marcus', to('todo')], ...flow(21.3, 21.8, 22)],
+  },
+  {
+    heading: 'Whiteboard theme', lane: BOARD, day: 21.5, who: 'marcus', status: 'todo',
+    fields: { type: 'feature', assignee: 'claude', tags: 'themes' },
+    body: 'Sticky notes on a hand-drawn board. Only CSS tokens change, so a theme is one file.',
+    steps: flow(22.1, 22.5, 22.7),
+  },
+  {
+    heading: 'Lint and CI on every push', lane: SHARING, day: 22, who: 'claude', status: 'todo',
+    fields: { type: 'chore', assignee: 'claude', tags: 'ci' },
+    steps: flow(22.8, 23.2, 23.4, [[23.1, 'claude', say('Linux, macOS and Windows on Node 22 and 24, then a smoke test of the built `dist/`.')]]),
+  },
+  {
+    heading: 'Run in the browser, no install', lane: SHARING, day: 23.5, who: 'marcus', status: 'backlog',
+    fields: { type: 'spike', tags: 'sharing' },
+    steps: [
+      [24.5, 'marcus', say('Tried it. The opened folders would live in browser storage, not in the folder. Rejected; the reasons are in SPEC.md.')],
+      [24.6, 'marcus', { archive: true }],
+    ],
+  },
+  {
+    heading: 'Stats: lead time, throughput and WIP', lane: BOARD, day: 24, who: 'marcus', status: 'backlog',
+    fields: { type: 'feature', assignee: 'claude', tags: 'stats' },
+    body: 'Charts worked out from the changelogs, nothing stored on the side.',
+    steps: [[25, 'marcus', to('todo')], ...flow(25.2, 26.4, 26.8, [[26.2, 'marcus', say('Every expected number worked out by hand first, in a golden file.')]])],
+  },
+  {
+    heading: 'Launcher for people without a terminal', lane: SHARING, day: 24.8, who: 'marcus', status: 'backlog',
+    fields: { type: 'feature', tags: 'sharing' },
+    body: 'A file in the board folder to double-click. Still nothing remembered outside the folder.',
+  },
+  {
+    heading: 'Export stats as Statsinator JSON', lane: SHARING, day: 26.5, who: 'marcus', status: 'todo',
+    fields: { type: 'feature', assignee: 'claude', tags: 'stats' },
+    steps: flow(27, 27.6, 27.8),
+  },
+  {
+    heading: 'Publish to npm', lane: SHARING, day: 27.5, who: 'marcus', status: 'todo',
+    fields: { type: 'chore', assignee: 'claude', tags: 'release' },
+    body: '`npx markanban` instead of a GitHub path. Every commit bumps the patch version.',
+    steps: flow(28.1, 28.9, 29.2),
+  },
+  {
+    heading: 'Windows refuses to save a card', lane: FILES, day: 29.5, who: 'marcus', status: 'todo',
+    fields: { type: 'bug', assignee: 'claude', tags: 'files' },
+    body: 'EPERM on rename while an editor, sync client or virus scanner holds the file.',
+    steps: flow(29.7, 30.1, 30.3, [[30, 'claude', say('Retry the rename for about a second. Caught by the concurrent-writes test on the Windows CI.')]]),
+  },
+  {
+    heading: 'Screenshots in the README', lane: SHARING, day: 30.5, who: 'marcus', status: 'todo',
+    fields: { type: 'docs', assignee: 'claude', tags: 'docs' },
+    body: 'Taken from this demo board with `npm run screenshots`.',
+    steps: flow(31, 31.6, 32),
+  },
+  {
+    heading: 'Own themes with --theme', lane: BOARD, day: 32.5, who: 'marcus', status: 'todo',
+    fields: { type: 'feature', assignee: 'claude', tags: 'themes' },
+    body: 'One CSS file from anywhere on disk, for this run only. Markanban remembers nothing.',
+    steps: flow(32.8, 34.2, 34.5),
+  },
+  {
+    heading: 'A C64 theme', lane: BOARD, day: 34.3, who: 'marcus', status: 'todo',
+    fields: { type: 'feature', assignee: 'claude', tags: 'themes' },
+    steps: [[34.6, 'claude', to('doing')], [34.8, 'claude', say('READY. Light blue on blue: `npx markanban --theme themes/c64.css`')]],
   },
 ];
 
