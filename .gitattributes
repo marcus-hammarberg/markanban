@@ -1,0 +1,2 @@
+# LF everywhere: the served page and its tests expect LF, also on a Windows checkout (core.autocrlf).
+* text=auto eol=lf
