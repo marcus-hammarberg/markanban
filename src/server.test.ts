@@ -146,7 +146,7 @@ test('own theme: checked at start-up; served at /theme.css, read on every reques
   assert.throws(() => checkTheme(dir), /not a file/);
   await writeFile(path.join(dir, 'retro.txt'), '');
   assert.throws(() => checkTheme(path.join(dir, 'retro.txt')), /must be a \.css file/);
-  for (const bad of ['my theme.css', 'x"y.css', 'é.css']) {
+  for (const bad of ['my theme.css', "x'y.css", 'é.css']) {
     await writeFile(path.join(dir, bad), '');
     assert.throws(() => checkTheme(path.join(dir, bad)), /letters, digits, - and _ only/, bad);
   }
