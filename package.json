@@ -48,9 +48,9 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "@types/node": "^26.6.6",
-    "fallow": "3.53.0",
+    "fallow": "3.56.0",
     "markdownlint": "0.42.2",
     "markdownlint-cli2": "0.24.2",
     "typescript": "^7.0.2"
