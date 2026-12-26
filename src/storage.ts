@@ -258,6 +258,8 @@ export function createStorage(root: string) {
         if (file && file !== CONFIG_FILE && file.split(path.sep).some((part) => part.startsWith('.'))) return;
         changed();
       });
+      // Unheard, this kills the process: e.g. on Linux when a folder vanishes while Node is reading it.
+      w.on('error', (e) => console.warn(`Watching the board folder failed (${e.message}); polling still picks up changes.`));
       const stopPolling = pollFolder(dir, 3000, changed);
       return () => { w.close(); stopPolling(); clearTimeout(timer); };
     },

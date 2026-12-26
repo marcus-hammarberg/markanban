@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { symlinkSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, readdir, realpath, rename, writeFile } from 'node:fs/promises';
+import fs, { symlinkSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { attachmentName, createStorage, pollFolder } from './storage.ts';
@@ -281,4 +281,17 @@ test('a failed write removes its temp file', async () => {
   await mkdir(path.join(board, 'dir.md')); // rename of a file over a directory fails
   await assert.rejects(store.write('dir.md', 'x'));
   assert.deepEqual(await readdir(board), ['a.md', 'dir.md']);
+});
+
+test('a watcher error does not crash: polling carries on', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'markanban-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const watch = t.mock.method(fs, 'watch');
+  const warn = t.mock.method(console, 'warn', () => {});
+  t.after(createStorage(dir).watch(() => {}));
+  // Node's recursive watcher on Linux emits this when a folder vanishes while it is being read.
+  // Linux calls fs.watch internally per entry; ours is the outer call, which returns last.
+  const watcher = watch.mock.calls.at(-1)?.result as fs.FSWatcher;
+  watcher.emit('error', new Error('ENOENT: scandir'));
+  assert.match(String(warn.mock.calls[0]?.arguments[0]), /ENOENT: scandir/);
 });

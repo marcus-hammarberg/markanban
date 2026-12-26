@@ -198,7 +198,7 @@ wip:
 
 ### Live updates & safe writes
 
-- Server watches the folder (`fs.watch`) and pushes changes to the browser via Server-Sent Events.
+- Server watches the folder (`fs.watch`) and pushes changes to the browser via Server-Sent Events. A watcher error (e.g. a folder vanishing while it is read) is logged and never stops the server; polling still picks up changes.
 - It also polls every 3 seconds (card, attachment and config file names, sizes and mtimes; no contents), because synced folders (Drive for desktop, SMB shares) often fire no file events for remote changes. Always on, no flag. A failed poll (share briefly unreachable) is skipped, never an error.
 - A card file that can't be read (permissions, etc.) is left out of the board with a warning; it never fails the whole board. A file that vanishes mid-listing is skipped silently.
 - Every write re-reads the file from disk and applies only the targeted change (one field, or append one changelog line). Never write back a stale full copy.
